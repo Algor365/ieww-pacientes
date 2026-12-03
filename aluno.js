@@ -7,6 +7,7 @@ function focusDetails(){
   $('#detalhes').scrollIntoView({block:'start'});
 }
 const root='/aluno/pacientes';
+const podeCadastrar=aula=>Boolean(student.pratica||aula.somente_teste&&student.pratica_teste);
 const status=a=>a.encerrado?'Prazo encerrado':a.quantidade===2?'2/2 — Completo':a.quantidade===1?'Parcial (1/2)':'Disponível (0/2)';
 async function refresh(){
   aulas=await api('/aluno/aulas');
@@ -43,8 +44,8 @@ async function open(id){
   const list=node('div',undefined,'rows');
   box.replaceChildren(node('h2',aula.disciplina),node('p',status(aula),'status'),list);
   const active=aula.quantidade;
-  const allowed=!aula.encerrado&&Boolean(student.pratica);
-  if(!student.pratica)box.append(node('p','Prática clínica não autorizada.'));
+  const allowed=!aula.encerrado&&podeCadastrar(aula);
+  if(!podeCadastrar(aula))box.append(node('p','Prática clínica não autorizada.'));
   for(const p of records){
     const row=node('article');row.append(node('strong',p.nome),node('p',p.status));
     if(Boolean(student.pratica)&&p.prazo>Date.now()&&p.status==='ativo'){
@@ -144,14 +145,16 @@ bind($('#login'),async data=>{
   const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
   student=await api('/auth/me');$('#nome').textContent=student.nome??'Cadastro de pacientes-modelo';$('#vinculo').textContent=data.matricula.trim()+' · '+student.turma;
-  $('#pratica-nota').hidden=Boolean(student.pratica);
+  const nota=$('#pratica-nota');
+  nota.hidden=Boolean(student.pratica)&&!student.pratica_teste;
+  nota.textContent=student.pratica_teste?'Acesso de teste liberado para esta turma.':'Cadastro de pacientes ainda não liberado para esta matrícula. Consulte a secretaria.';
   await refresh();
   $('#acesso').hidden=true;$('#area').hidden=false;
   $('#login').reset();accessCode=null;
   window.scrollTo(0,0);
   $('#nome').focus({preventScroll:true});
-  const available=aulas.filter(aula=>!aula.encerrado&&aula.quantidade<2);
-  if(student.pratica&&available.length===1){
+  const available=aulas.filter(aula=>podeCadastrar(aula)&&!aula.encerrado&&aula.quantidade<2);
+  if(available.length===1){
     await open(available[0].id);
     focusDetails();
   }
