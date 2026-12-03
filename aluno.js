@@ -11,9 +11,16 @@ const root='/aluno/pacientes';
 const podeCadastrar=aula=>Boolean(student.pratica||aula.somente_teste&&student.pratica_teste);
 const status=a=>a.encerrado?'Prazo encerrado':a.quantidade===2?'2/2 — Completo':a.quantidade===1?'Parcial (1/2)':'Disponível (0/2)';
 async function refresh(){
-  aulas=await api('/aluno/aulas');
+  const rows=await api('/aluno/aulas');
+  const unique=new Map();
+  for(const aula of rows){
+    const key=[aula.oferta_id,aula.dia,aula.exige_paciente_modelo].join('/');
+    const other=unique.get(key);
+    if(!other||(student.pratica_teste&&!student.pratica?Boolean(aula.somente_teste):!aula.somente_teste))unique.set(key,aula);
+  }
+  aulas=[...unique.values()].sort((a,b)=>a.inicio-b.inicio);
   const cards=$('#aulas');cards.replaceChildren();
-  if(!aulas.length)cards.append(node('p','Nenhuma aula prática no período.'));
+  if(!aulas.length)cards.append(node('p','Nenhuma aula no período.'));
   let monthLabel='',grid;
   for(const a of aulas){
     const label=month.format(a.inicio);
@@ -22,10 +29,12 @@ async function refresh(){
       cards.append(node('h3',label,'aula-mes'),grid);
     }
     const card=node('article',undefined,'card');
-    card.append(node('h4',a.disciplina),node('p',a.turma),node('p',a.horario_definido?datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno:calendarDate.format(a.inicio)+' · Horário a confirmar'),
-      node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'),
-      button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).then(focusDetails).catch(e=>message(e.message,true))));
-    if(a.somente_teste)card.insertBefore(node('p','Aula de teste · horário provisório'),card.lastElementChild);
+    card.append(node('h4',a.disciplina),node('p',a.turma),node('p',a.horario_definido?datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno:calendarDate.format(a.inicio)+' · Horário a confirmar'));
+    if(a.exige_paciente_modelo){
+      card.append(node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'));
+      if(a.somente_teste)card.append(node('p','Aula de teste · horário provisório'));
+      card.append(button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).then(focusDetails).catch(e=>message(e.message,true))));
+    }else card.append(node('p','Sem paciente-modelo'));
     grid.append(card);
   }
   if(selected&&aulas.some(a=>a.id===selected))await open(selected);
@@ -37,7 +46,7 @@ function patientFields(label='',record={}){
 }
 const entry=group=>Object.fromEntries([...group.querySelectorAll('input')].map(input=>[input.name,input.value.trim()]));
 async function open(id){
-  const aula=aulas.find(a=>a.id===id);if(!aula)return;
+  const aula=aulas.find(a=>a.id===id);if(!aula?.exige_paciente_modelo)return;
   selected=id;
   const box=$('#detalhes');box.hidden=false;
   const records=student.escopo==='cadastro'?[]:await api(root+'?oferta='+encodeURIComponent(aula.oferta_id));
@@ -154,7 +163,7 @@ bind($('#login'),async data=>{
   $('#login').reset();accessCode=null;
   window.scrollTo(0,0);
   $('#nome').focus({preventScroll:true});
-  const available=aulas.filter(aula=>podeCadastrar(aula)&&!aula.encerrado&&aula.quantidade<2);
+  const available=aulas.filter(aula=>aula.exige_paciente_modelo&&podeCadastrar(aula)&&!aula.encerrado&&aula.quantidade<2);
   if(available.length===1){
     await open(available[0].id);
     focusDetails();

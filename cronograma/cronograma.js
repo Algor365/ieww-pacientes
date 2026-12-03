@@ -19,7 +19,7 @@ bind($('#upload'),async data=>{
   $('#contagens').replaceChildren(
     node('p',result.publicadas+' aula(s) publicada(s).'),
     node('p',result.ja_publicadas+' já publicada(s).'),
-    node('p',result.teoricas+' linha(s) sem indicação de paciente-modelo e '+result.passadas+' prática(s) passada(s).'),
+    node('p',result.teoricas+' linha(s) sem paciente-modelo e '+result.passadas+' aula(s) passada(s) ignorada(s).'),
     node('p',result.total_pendencias+' pendência(s) de identificação.'));
   $('#pendencias').replaceChildren(...result.pendencias.map(item=>node('li',
     'Linha '+item.linha+' · '+item.turma+' · '+item.disciplina+' · '+item.motivo)));
