@@ -79,17 +79,16 @@ async function open(id){
   box.append(form);
 }
 const invite=new URLSearchParams(location.hash.slice(1));
-const loginData=Object.fromEntries(['matricula','turma','codigo'].map(key=>[key,invite.get(key)]));
+let accessCode=invite.get('codigo');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-if(Object.values(loginData).every(Boolean)){
-  $('#login').hidden=false;
-  bind($('#login'),async ()=>{
-    const result=await api('/auth/login',{method:'POST',data:loginData});session(result.token);
-    student=await api('/auth/me');$('#nome').textContent=student.nome;$('#vinculo').textContent=student.matricula+' · '+student.turma;
-    await refresh();$('#acesso').hidden=true;$('#area').hidden=false;
-    $('#login').hidden=true;loginData.codigo=null;
-  });
-}
+bind($('#login'),async data=>{
+  if(!accessCode)throw Error('Abra o acesso enviado pela secretaria e informe sua matrícula e turma.');
+  const result=await api('/auth/login',{method:'POST',data:{...data,codigo:accessCode}});
+  session(result.token);
+  student=await api('/auth/me');$('#nome').textContent=student.nome;$('#vinculo').textContent=student.matricula+' · '+student.turma;
+  await refresh();$('#acesso').hidden=true;$('#area').hidden=false;
+  $('#login').reset();accessCode=null;
+});
 $('#sair').addEventListener('click',async()=>{
   try{await api('/auth/logout',{method:'POST'});}catch(e){message(e.message,true);return;}
   session('');selected='';student=null;$('#area').hidden=true;$('#acesso').hidden=false;$('#detalhes').hidden=true;$('#detalhes').replaceChildren();$('#nome').textContent='';$('#vinculo').textContent='';message();
