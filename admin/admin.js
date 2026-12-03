@@ -37,6 +37,8 @@ async function list(){
 
 bind($('#login'),async data=>{
   session((await api('/admin/login',{method:'POST',data})).token);
+  const profile=await api('/auth/me');
+  $('#modo-teste').hidden=!profile.somente_teste;
   const turmas=await api('/admin/consulta/turmas');
   const placeholder=node('option','Selecione a turma');placeholder.value='';
   turma.replaceChildren(placeholder);
