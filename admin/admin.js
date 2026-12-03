@@ -12,7 +12,7 @@ const specs={
     ['inicio','Início','time'],['termino','Término','time'],['turno','Turno','select',['matutino','vespertino','noturno']],
     ['exige_paciente_modelo','Exige paciente-modelo','checkbox',true],['antecedencia','Antecedência em horas','number',48],active],
   importacao:[['csv','CSV com matrícula, nome e turma','textarea']],
-  credenciais:[['matricula','Matrícula']],
+  credenciais:[['matricula','Matrícula'],['turma','Código da turma']],
   configuracoes:[['restringir_bloqueado','Restringir aluno bloqueado','checkbox',true]]
 };
 let role='',current='';
@@ -107,7 +107,13 @@ async function load(key,editing){
       const result=await apiAdmin(key,{method:'POST',data});
       if(key==='credenciais'){
         details.querySelector('form').reset();
-        message('Código individual, exibido uma vez. Entregue de forma segura: '+result.codigo);
+        const link=new URL('../',location.href);
+        link.hash=new URLSearchParams({matricula:data.matricula,turma:data.turma,codigo:result.codigo});
+        const output=field('link','Link individual. Compartilhe apenas com o aluno.','url',link.href,false);
+        const input=output.querySelector('input');input.readOnly=true;
+        details.querySelector('[data-link]')?.remove();
+        output.dataset.link='';details.append(output);input.select();
+        message('Link individual gerado. O link anterior foi revogado.');
       }else{
         await load(key);
         message(result.total?'Importados '+result.total+' aluno(s).':'Alteração registrada.');
