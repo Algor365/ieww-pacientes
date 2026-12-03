@@ -23,6 +23,7 @@ async function refresh(){
     card.append(node('h4',a.disciplina),node('p',a.turma),node('p',datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno),
       node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'),
       button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).then(focusDetails).catch(e=>message(e.message,true))));
+    if(a.somente_teste)card.insertBefore(node('p','Aula de teste · horário provisório'),card.lastElementChild);
     grid.append(card);
   }
   if(selected&&aulas.some(a=>a.id===selected))await open(selected);
