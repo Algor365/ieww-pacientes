@@ -86,8 +86,17 @@ bind($('#login'),async data=>{
   const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
   student=await api('/auth/me');$('#nome').textContent=student.nome??'Cadastro de pacientes-modelo';$('#vinculo').textContent=student.matricula+' · '+student.turma;
-  await refresh();$('#acesso').hidden=true;$('#area').hidden=false;
+  await refresh();
+  $('#acesso').hidden=true;$('#area').hidden=false;
   $('#login').reset();accessCode=null;
+  window.scrollTo(0,0);
+  $('#nome').focus({preventScroll:true});
+  const available=aulas.filter(aula=>!aula.encerrado&&aula.quantidade<2);
+  if(available.length===1){
+    await open(available[0].id);
+    $('#detalhes').focus({preventScroll:true});
+    $('#detalhes').scrollIntoView({block:'start'});
+  }
 });
 $('#sair').addEventListener('click',async()=>{
   try{await api('/auth/logout',{method:'POST'});}catch(e){message(e.message,true);return;}
