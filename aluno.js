@@ -1,5 +1,6 @@
 import {$,api,session,node,button,message,bind,field} from './api.js';
 const datetime=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+const calendarDate=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'});
 const month=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',month:'long',year:'numeric'});
 let aulas=[],selected='',student;
 function focusDetails(){
@@ -21,7 +22,7 @@ async function refresh(){
       cards.append(node('h3',label,'aula-mes'),grid);
     }
     const card=node('article',undefined,'card');
-    card.append(node('h4',a.disciplina),node('p',a.turma),node('p',datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno),
+    card.append(node('h4',a.disciplina),node('p',a.turma),node('p',a.horario_definido?datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno:calendarDate.format(a.inicio)+' · Horário a confirmar'),
       node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'),
       button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).then(focusDetails).catch(e=>message(e.message,true))));
     if(a.somente_teste)card.insertBefore(node('p','Aula de teste · horário provisório'),card.lastElementChild);
