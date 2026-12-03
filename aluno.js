@@ -88,10 +88,58 @@ async function open(id){
   });
   box.append(form);
 }
+const turmaInput=$('#turma-login');
+const turmaSuggestions=$('#turmas-sugeridas');
+let searchTimer,searchVersion=0;
+function closeSuggestions(){
+  clearTimeout(searchTimer);
+  searchVersion++;
+  turmaSuggestions.hidden=true;
+  turmaSuggestions.replaceChildren();
+}
+turmaInput.addEventListener('input',()=>{
+  closeSuggestions();
+  const term=turmaInput.value.trim();
+  if(term.replace(/[^a-z0-9]/gi,'').length<2)return;
+  const version=searchVersion;
+  searchTimer=setTimeout(async()=>{
+    try{
+      const matches=await api('/public/turmas?'+new URLSearchParams({q:term}));
+      if(version!==searchVersion)return;
+      for(const match of matches){
+        const item=node('li');
+        item.append(button(match.codigo,()=>{
+          turmaInput.value=match.codigo;
+          closeSuggestions();
+          turmaInput.focus();
+        }));
+        turmaSuggestions.append(item);
+      }
+      if(!matches.length)turmaSuggestions.append(node('li','Nenhuma turma encontrada.'));
+      turmaSuggestions.hidden=false;
+    }catch{
+      if(version!==searchVersion)return;
+      turmaSuggestions.append(node('li','Busca indisponível. Digite o código completo.'));
+      turmaSuggestions.hidden=false;
+    }
+  },180);
+});
+$('#login').addEventListener('focusout',event=>{
+  if(event.target!==turmaInput&&!turmaSuggestions.contains(event.target))return;
+  if(event.relatedTarget!==turmaInput&&!turmaSuggestions.contains(event.relatedTarget))closeSuggestions();
+});
+$('#login').addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!turmaSuggestions.hidden){
+    closeSuggestions();turmaInput.focus();event.preventDefault();
+  }else if(event.key==='ArrowDown'&&event.target===turmaInput&&!turmaSuggestions.hidden){
+    turmaSuggestions.querySelector('button')?.focus();event.preventDefault();
+  }
+});
 const invite=new URLSearchParams(location.hash.slice(1));
 let accessCode=invite.get('codigo');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 bind($('#login'),async data=>{
+  closeSuggestions();
   const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
   student=await api('/auth/me');$('#nome').textContent=student.nome??'Cadastro de pacientes-modelo';$('#vinculo').textContent=student.matricula+' · '+student.turma;
