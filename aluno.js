@@ -11,7 +11,7 @@ async function refresh(){
     const card=node('article',undefined,'card');
     card.append(node('h3',a.disciplina),node('p',a.turma),node('p',datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno),
       node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'),
-      button('Ver cadastros',()=>open(a.id).catch(e=>message(e.message,true))));
+      button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).catch(e=>message(e.message,true))));
     cards.append(card);
   }
   if(selected&&aulas.some(a=>a.id===selected))await open(selected);
@@ -28,11 +28,11 @@ async function open(id){
   const aula=aulas.find(a=>a.id===id);if(!aula)return;
   selected=id;
   const box=$('#detalhes');box.hidden=false;
-  const records=await api(root+'?oferta='+encodeURIComponent(aula.oferta_id));
+  const records=student.escopo==='cadastro'?[]:await api(root+'?oferta='+encodeURIComponent(aula.oferta_id));
   if(selected!==id)return;
   const list=node('div',undefined,'rows');
   box.replaceChildren(node('h2',aula.disciplina),node('p',status(aula),'status'),list);
-  const active=records.filter(p=>p.status==='ativo').length;
+  const active=aula.quantidade;
   const allowed=!aula.encerrado&&Boolean(student.pratica);
   if(!student.pratica)box.append(node('p','Prática clínica não autorizada.'));
   for(const p of records){
@@ -62,7 +62,7 @@ async function open(id){
     }
     list.append(row);
   }
-  if(!records.length)list.append(node('p','Nenhum paciente cadastrado.'));
+  if(!records.length&&active===0)list.append(node('p','Nenhum paciente cadastrado.'));
   if(!allowed||active>=2)return;
   const form=node('form');const first=patientFields('Paciente 1');form.append(first,node('p','Informe CPF ou data de nascimento de cada paciente.'));
   let second;
@@ -73,8 +73,9 @@ async function open(id){
   bind(form,async()=>{
     const result=await api(root,{method:'POST',data:{aula_id:aula.id,pacientes:[first,second].filter(Boolean).map(entry)}});
     await refresh();
-    const count=aulas.find(a=>a.id===id)?.quantidade??active+result.pacientes.length;
-    message((result.pacientes.length===1?'Paciente cadastrado.':'Pacientes cadastrados.')+' '+(2-count)+' vaga(s) restante(s).'+(result.possivel_conflito?' Possível conflito para avaliação da secretaria.':''));
+    const quantity=result.quantidade??result.pacientes.length;
+    const count=aulas.find(a=>a.id===id)?.quantidade??active+quantity;
+    message((quantity===1?'Paciente cadastrado.':'Pacientes cadastrados.')+' '+(2-count)+' vaga(s) restante(s).'+(result.possivel_conflito?' Possível conflito para avaliação da secretaria.':''));
   });
   box.append(form);
 }
@@ -82,10 +83,9 @@ const invite=new URLSearchParams(location.hash.slice(1));
 let accessCode=invite.get('codigo');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 bind($('#login'),async data=>{
-  if(!accessCode)throw Error('Abra o acesso enviado pela secretaria e informe sua matrícula e turma.');
-  const result=await api('/auth/login',{method:'POST',data:{...data,codigo:accessCode}});
+  const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
-  student=await api('/auth/me');$('#nome').textContent=student.nome;$('#vinculo').textContent=student.matricula+' · '+student.turma;
+  student=await api('/auth/me');$('#nome').textContent=student.nome??'Cadastro de pacientes-modelo';$('#vinculo').textContent=student.matricula+' · '+student.turma;
   await refresh();$('#acesso').hidden=true;$('#area').hidden=false;
   $('#login').reset();accessCode=null;
 });
