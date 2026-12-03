@@ -3,3 +3,5 @@
 nav button[aria-pressed=true]{background:var(--violet);color:#fff}
 
 .aula-mes{margin:1.2rem 0 .6rem;text-transform:capitalize}.card h4{font-size:1.05rem;margin:.2rem 0 .55rem}
+
+.table-scroll{overflow:auto;margin-top:1rem}table{width:100%;border-collapse:collapse;text-align:left}th,td{border-bottom:1px solid var(--line);padding:.65rem .55rem;min-width:6.5rem}th{color:var(--violet)}#resultado h2{margin:.6rem 0}
