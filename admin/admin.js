@@ -28,8 +28,13 @@ async function createForm(target,fields,submit,record={}){
     if(type==='select'||type==='ref'){
       const wrap=node('label',label);const select=node('select');select.name=key;select.required=true;
       const options=type==='select'?value.map(v=>({id:v,nome:v})):await apiAdmin(value);
+      if(type==='ref'&&value==='ofertas'){
+        for(let page=2,more=options.length===500;more;page++){
+          const next=await apiAdmin('ofertas?pagina='+page);options.push(...next);more=next.length===500;
+        }
+      }
       for(const item of options){
-        const option=node('option',item.nome??[item.turma_id,item.disciplina_id,item.ciclo].join(' · '));
+        const option=node('option',item.nome??[item.turma??item.turma_id,item.disciplina??item.disciplina_id,item.ciclo].join(' · '));
         option.value=item.id;option.selected=item.id===record[key];select.append(option);
       }
       wrap.append(select);form.append(wrap);
@@ -51,7 +56,7 @@ function cards(rows){
   }
   return div;
 }
-async function load(key,editing){
+async function load(key,editing,page=1,term=''){
   current=key;message();content.replaceChildren(node('h2',titles[key]));
   for(const b of $('#nav').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.textContent===titles[key]));
   if(key==='dashboard'){
@@ -121,7 +126,18 @@ async function load(key,editing){
     },editing);
   }
   if(['importacao','credenciais'].includes(key))return;
-  const rows=await apiAdmin(key);if(current!==key)return;
+  const paged=['alunos','ofertas','vinculos'].includes(key);
+  if(key==='alunos'){
+    const search=node('form');search.append(field('q','Buscar por nome ou matrícula','search',term,false),node('button','Buscar'));
+    bind(search,data=>load(key,undefined,1,data.q));content.append(search);
+  }
+  const rows=await apiAdmin(key+(paged?'?'+new URLSearchParams({pagina:page,q:term}):''));if(current!==key)return;
+  if(paged&&(page>1||rows.length===500)){
+    const controls=node('div',undefined,'actions');
+    if(page>1)controls.append(button('Página anterior',()=>load(key,undefined,page-1,term).catch(showError)));
+    if(rows.length===500)controls.append(button('Próxima página',()=>load(key,undefined,page+1,term).catch(showError)));
+    content.append(controls);
+  }
   if(!rows.length){content.append(node('p','Nenhum registro.'));return;}
   const list=cards(rows);
   if(canEdit()&&['alunos','turmas','disciplinas','aulas','configuracoes'].includes(key))
