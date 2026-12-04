@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Definir prazos | Secretaria IEWW</title>
+  <link rel="stylesheet" href="../../site.css?v=20261204-prazos">
+  <script type="module" src="prazos.js?v=20261204-prazos"></script>
+</head>
+<body>
+  <header><a class="brand" href="../../"><b>IEWW</b><span>Instituto Educacional Wilson Wanderley</span></a><a href="../">Pacientes por turma</a></header>
+  <main>
+    <section id="acesso" class="panel access">
+      <p class="eyebrow">Acesso administrativo</p><h1>Definir prazos</h1>
+      <p>Entre com uma conta autorizada da secretaria.</p>
+      <form id="login">
+        <label>Identificação<input name="usuario" required autocomplete="username"></label>
+        <label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label>
+        <button>Entrar</button>
+      </form>
+    </section>
+    <section id="area" hidden>
+      <div class="intro"><div><p class="eyebrow">Secretaria</p><h1>Prazo para pacientes-modelo</h1></div><div class="actions"><a class="button secondary" href="../">Voltar à lista</a><button id="sair" class="secondary">Sair</button></div></div>
+      <section class="panel">
+        <p>Escolha a turma e a disciplina prática. A data vale para todas as aulas dessa disciplina na turma e substitui o prazo padrão do calendário.</p>
+        <div class="grid">
+          <label>Turma<select id="turma" required><option value="">Selecione a turma</option></select></label>
+          <label>Disciplina<select id="disciplina" required disabled><option value="">Selecione a disciplina</option></select></label>
+        </div>
+        <section id="editor" hidden>
+          <p id="contexto"></p>
+          <label for="data-limite">Data limite para envio</label>
+          <div class="actions deadline-actions"><input id="data-limite" type="date" required><button id="salvar">Salvar data limite</button><button id="restaurar" class="secondary" hidden>Usar prazo padrão</button></div>
+          <p id="prazo-atual" class="status"></p>
+        </section>
+      </section>
+    </section>
+    <p role="status" id="mensagem" class="message"></p>
+  </main>
+</body>
+</html>
