@@ -24,6 +24,9 @@ nav button[aria-pressed=true]{background:var(--violet);color:#fff}
   --night: #100a17;
   --night-text: #f7efff;
   --lavender: #d9baff;
+  --panel-dark: #1c1227;
+  --field-dark: #130c1d;
+  --edge-dark: #503765;
   --hero-image: url("editorial-hero.webp");
   color-scheme: light;
   font-family: "Inter", "Segoe UI", system-ui, sans-serif;
@@ -108,11 +111,11 @@ h2 { letter-spacing: -.035em; }
   width: 100%;
   margin: 0;
   padding: clamp(1.15rem, 3vw, 1.7rem);
-  border: 1px solid #f1e8f9;
+  border: 1px solid #b488ed68;
   border-radius: 1rem;
-  background: #fff;
-  color: var(--deep);
-  box-shadow: 0 6px 0 #caa8e8, 0 25px 45px #0b041980;
+  background: #20132cf5;
+  color: var(--night-text);
+  box-shadow: 0 3px 0 #794da5, 0 25px 45px #0b041980;
 }
 
 #area > .surface-3d {
@@ -135,8 +138,10 @@ h2 { letter-spacing: -.035em; }
 input, select, textarea {
   min-height: 46px;
   border-radius: .65rem;
-  border-color: #ad95c6;
-  background: #fbf8ff;
+  border-color: #87679d;
+  background: var(--field-dark);
+  color: var(--night-text);
+  color-scheme: dark;
 }
 input[type="checkbox"] { min-height: auto; }
 
@@ -173,7 +178,57 @@ tbody td:first-child { font-weight: 650; }
 
 .message { color: #ddbeff; }
 .message.error { color: #ffb9dc; }
-.turma-sugestoes button { box-shadow: none; }
+.turma-sugestoes {
+  border-color: var(--edge-dark);
+  background: var(--panel-dark);
+}
+.turma-sugestoes button {
+  background: var(--panel-dark);
+  color: var(--night-text);
+  box-shadow: none;
+}
+.turma-sugestoes button:hover, .turma-sugestoes button:focus-visible { background: #392248; }
+
+.secretaria #area > .surface-3d { background-position: center, right 36%; }
+.secretaria #area > .surface-3d h1 { font-size: clamp(2.1rem, 4.5vw, 3.65rem); }
+
+.agenda-secretaria {
+  background: linear-gradient(150deg, #281837, var(--panel-dark) 70%);
+  color: var(--night-text);
+  border-color: var(--edge-dark);
+}
+.agenda-secretaria > .grid { padding-bottom: 1rem; }
+.agenda-secretaria label { color: #e6cef9; }
+.agenda-secretaria .table-scroll { background: #1c1127; border-color: var(--edge-dark); }
+.agenda-secretaria th, .agenda-secretaria td { border-color: #3c294c; }
+.agenda-secretaria th { color: #eddcff; background: #362146; }
+.agenda-secretaria tbody tr:nth-child(even) { background: #231531; }
+.agenda-secretaria tbody tr:hover { background: #30203f; }
+
+.secretaria .secondary, #paciente-dialog .secondary {
+  color: #ead5fd;
+  background: #2b1a3c;
+  border-color: #765992;
+}
+.secretaria .danger {
+  color: #ffcbdf;
+  background: #51273d;
+  border-color: #915770;
+  box-shadow: none;
+}
+
+#paciente-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  padding: 1.4rem;
+  border: 1px solid #8b67a7;
+  border-radius: 1rem;
+  color: var(--night-text);
+  background: var(--panel-dark);
+  box-shadow: 0 20px 70px #090511c9;
+}
+#paciente-dialog::backdrop { background: #0a0610bf; }
+#paciente-dialog form, #paciente-dialog h2 { margin: 0; }
+#paciente-dialog .actions { justify-content: flex-end; }
 
 @media (max-width: 740px) {
   .access.surface-3d {

@@ -5,6 +5,9 @@ const disciplina=$('#disciplina');
 const rows=$('#linhas');
 const result=$('#resultado');
 const exportButton=$('#exportar');
+const patientDialog=$('#paciente-dialog');
+const patientName=$('#paciente-dialog-nome');
+let pendingAction=null;
 let selected=null;
 let requestId=0;
 let managesPatients=false;
@@ -35,16 +38,10 @@ async function list(){
         const edit=node('button','Editar nome');
         const remove=node('button','Excluir');
         edit.className=remove.className='secondary';
-        edit.addEventListener('click',()=>{
-          const name=window.prompt('Nome completo do paciente',patient.paciente);
-          if(name===null||name.trim()===patient.paciente)return;
-          void updatePatient(patient.id,'PATCH',{nome:name.trim()},[edit,remove]);
-        });
-        remove.addEventListener('click',()=>{
-          if(window.confirm('Excluir o cadastro de '+patient.paciente+'? A vaga será liberada.')){
-            void updatePatient(patient.id,'DELETE',undefined,[edit,remove]);
-          }
-        });
+        const buttons=[edit,remove];
+        edit.addEventListener('click',()=>openPatientDialog(patient,'PATCH',buttons));
+        remove.addEventListener('click',()=>openPatientDialog(patient,'DELETE',buttons));
+        remove.classList.add('danger');
         actions.append(edit,' ',remove);row.append(actions);
       }
       rows.append(row);
@@ -53,6 +50,35 @@ async function list(){
     return true;
   }catch(error){if(current===requestId)message(error.message,true);}
 }
+
+function openPatientDialog(patient,method,buttons){
+  const rename=method==='PATCH';
+  pendingAction={patient,method,buttons};
+  $('#paciente-dialog-titulo').textContent=rename?'Editar nome':'Excluir cadastro';
+  $('#paciente-dialog-campo').hidden=!rename;
+  patientName.required=rename;
+  patientName.value=rename?patient.paciente:'';
+  const detail=$('#paciente-dialog-detalhe');
+  detail.hidden=rename;
+  detail.textContent=rename?'':'Excluir o cadastro de '+patient.paciente+'? A vaga será liberada.';
+  const confirm=$('#paciente-dialog-confirmar');
+  confirm.textContent=rename?'Salvar nome':'Excluir cadastro';
+  confirm.classList.toggle('danger',!rename);
+  patientDialog.returnValue='';
+  patientDialog.showModal();
+  (rename?patientName:$('#paciente-dialog-cancelar')).focus();
+}
+
+$('#paciente-dialog-cancelar').addEventListener('click',()=>patientDialog.close());
+patientDialog.addEventListener('close',()=>{
+  const action=pendingAction;
+  pendingAction=null;
+  if(!action||patientDialog.returnValue!=='confirmar')return;
+  const {patient,method,buttons}=action;
+  const name=patientName.value.trim();
+  if(method==='PATCH'&&name===patient.paciente)return;
+  void updatePatient(patient.id,method,method==='PATCH'?{nome:name}:undefined,buttons);
+});
 
 async function updatePatient(id,method,data,buttons){
   const current=requestId;
