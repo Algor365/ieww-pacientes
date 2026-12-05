@@ -70,7 +70,6 @@ bind($('#login'),async data=>{
   const profile=await api('/auth/me');
   managesPatients=Boolean(profile.gerencia_pacientes);
   $('#acoes-coluna').hidden=!managesPatients;
-  $('#modo-teste').hidden=!profile.somente_teste;
   $('#prazos-link').hidden=!profile.gerencia_prazos;
   const turmas=await api('/admin/consulta/turmas');
   const placeholder=node('option','Selecione a turma');placeholder.value='';
