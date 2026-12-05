@@ -7,6 +7,7 @@ const result=$('#resultado');
 const exportButton=$('#exportar');
 let selected=null;
 let requestId=0;
+let managesPatients=false;
 
 function reset(){
   selected=null;requestId++;
@@ -29,15 +30,46 @@ async function list(){
     for(const patient of patients){
       const row=node('tr');
       row.append(node('td',patient.paciente),node('td',patient.aluno),node('td',patient.disciplina),node('td',patient.data.split('-').reverse().join('/')));
+      if(managesPatients&&patient.id){
+        const actions=node('td');
+        const edit=node('button','Editar nome');
+        const remove=node('button','Excluir');
+        edit.className=remove.className='secondary';
+        edit.addEventListener('click',()=>{
+          const name=window.prompt('Nome completo do paciente',patient.paciente);
+          if(name===null||name.trim()===patient.paciente)return;
+          void updatePatient(patient.id,'PATCH',{nome:name.trim()},[edit,remove]);
+        });
+        remove.addEventListener('click',()=>{
+          if(window.confirm('Excluir o cadastro de '+patient.paciente+'? A vaga será liberada.')){
+            void updatePatient(patient.id,'DELETE',undefined,[edit,remove]);
+          }
+        });
+        actions.append(edit,' ',remove);row.append(actions);
+      }
       rows.append(row);
     }
     result.hidden=false;exportButton.disabled=false;message();
+    return true;
   }catch(error){if(current===requestId)message(error.message,true);}
+}
+
+async function updatePatient(id,method,data,buttons){
+  const current=requestId;
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    await api('/admin/consulta/pacientes/'+id,{method,data});
+    if(current!==requestId)return;
+    if(await list())message(method==='PATCH'?'Nome atualizado.':'Paciente excluído. Vaga liberada.');
+  }catch(error){if(current===requestId)message(error.message,true);}
+  finally{buttons.forEach(button=>button.disabled=false);}
 }
 
 bind($('#login'),async data=>{
   session((await api('/admin/login',{method:'POST',data})).token);
   const profile=await api('/auth/me');
+  managesPatients=Boolean(profile.gerencia_pacientes);
+  $('#acoes-coluna').hidden=!managesPatients;
   $('#modo-teste').hidden=!profile.somente_teste;
   $('#prazos-link').hidden=!profile.gerencia_prazos;
   const turmas=await api('/admin/consulta/turmas');
