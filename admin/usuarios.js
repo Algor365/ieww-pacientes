@@ -13,6 +13,7 @@ const items=$('#usuarios-itens');
 const editor=$('#usuario-editor');
 const permissions=$('#usuario-permissoes');
 const password=$('#usuario-senha');
+const exclude=$('#usuario-excluir');
 let active=null;
 let version=0;
 
@@ -26,6 +27,7 @@ function showPreview(){
 function showUser(account){
   active=account;
   editor.hidden=!account;
+  exclude.hidden=!account||account.gerencia_usuarios;
   password.reset();
   $('#usuario-senha-painel').open=false;
   if(!account){
@@ -108,6 +110,24 @@ export function configurarTrocaSenha(onOwnReset){
     message('Senha alterada. As sessões anteriores foram encerradas.');
   });
 }
+
+exclude.addEventListener('click',async()=>{
+  const account=active;
+  if(!account||account.gerencia_usuarios||
+     !confirm('Excluir '+account.usuario+'? A conta perderá o acesso imediatamente.'))return;
+  const current=version;
+  exclude.disabled=true;
+  try{
+    await api('/admin/usuarios/'+encodeURIComponent(account.usuario),{method:'DELETE'});
+    if(current!==version)return;
+    const preferred=active?.usuario===account.usuario?'':active?.usuario;
+    picker.open=true;
+    await carregarUsuarios(preferred);
+    message('Usuário excluído. O acesso da conta foi encerrado.');
+  }catch(error){
+    if(current===version)message(error.message,true);
+  }finally{exclude.disabled=false;}
+});
 
 export function limparUsuarios(){
   version++;

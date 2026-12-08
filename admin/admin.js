@@ -2,7 +2,7 @@ import {$,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
 import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
-import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261208-usuarios';
+import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261208-excluir-usuario';
 
 const turma=$('#turma');
 const disciplina=$('#disciplina');
