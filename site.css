@@ -147,6 +147,7 @@ input, select, textarea {
 input[type="checkbox"] { min-height: auto; }
 
 #detalhes input[name="nome"],
+#detalhes input[name="par_matricula"],
 #data-limite {
   background: var(--paper);
   border-color: var(--line);
@@ -274,3 +275,28 @@ tbody td:first-child { font-weight: 650; }
 @media (max-width: 800px) {
   .usuarios-layout { grid-template-columns: minmax(0,1fr); }
 }
+
+
+.dupla-chave { display:flex; align-items:center; gap:.55rem; width:fit-content; }
+.dupla-chave input {
+  appearance:none;
+  width:2.4rem;
+  height:1.35rem;
+  padding:0;
+  margin:0;
+  border:1px solid #8e789c;
+  border-radius:999px;
+  background:#eee7f4;
+  cursor:pointer;
+}
+.dupla-chave input::before {
+  display:block;
+  width:.9rem;
+  height:.9rem;
+  margin:.15rem;
+  border-radius:50%;
+  background:#6e537f;
+  content:"";
+}
+.dupla-chave input:checked { background:var(--violet); border-color:var(--violet); }
+.dupla-chave input:checked::before { transform:translateX(1.04rem); background:#fff; }

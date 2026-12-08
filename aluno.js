@@ -42,9 +42,33 @@ async function refresh(){
 function patientFields(label='',record={}){
   const group=node('fieldset');group.append(node('legend',label));
   group.append(field('nome','Nome completo do paciente','text',record.nome));
+
+  const toggleLabel=node('label','Em dupla','dupla-chave');
+  const toggle=node('input');
+  toggle.type='checkbox';
+  toggle.setAttribute('role','switch');
+  toggle.checked=Boolean(record.par_matricula);
+  toggleLabel.prepend(toggle);
+  const partner=field('par_matricula','Matrícula do colega','text',record.par_matricula?.replace(/\.0$/,''));
+  const number=partner.querySelector('input');
+  number.inputMode='numeric';
+  number.pattern='[0-9]{8}';
+  number.maxLength=8;
+  const update=()=>{
+    partner.hidden=!toggle.checked;
+    number.required=toggle.checked;
+    number.disabled=!toggle.checked;
+  };
+  toggle.addEventListener('change',update);
+  update();
+  group.append(toggleLabel,partner);
   return group;
 }
-const entry=group=>Object.fromEntries([...group.querySelectorAll('input')].map(input=>[input.name,input.value.trim()]));
+const entry=group=>{
+  const nome=group.querySelector('[name="nome"]').value.trim();
+  const partner=group.querySelector('[name="par_matricula"]');
+  return {nome,par_matricula:partner.disabled?null:partner.value.trim()};
+};
 async function open(id){
   const aula=aulas.find(a=>a.id===id);if(!aula?.exige_paciente_modelo)return;
   selected=id;
@@ -58,12 +82,13 @@ async function open(id){
   if(!podeCadastrar(aula))box.append(node('p','Prática clínica não autorizada.'));
   for(const p of records){
     const row=node('article');row.append(node('strong',p.nome),node('p',p.status));
+    if(p.par_nome)row.append(node('p','Em dupla com '+p.par_nome));
     if(Boolean(student.pratica)&&p.prazo>Date.now()&&p.status==='ativo'){
       const actions=node('div',undefined,'actions');
       for(const [label,verb] of [['Editar','PATCH'],['Substituir','POST']]){
         actions.append(button(label,()=>{
           row.querySelector('form')?.remove();
-          const form=node('form');const group=patientFields(label,verb==='PATCH'?p:{});
+          const form=node('form');const group=patientFields(label,verb==='PATCH'?p:{par_matricula:p.par_matricula});
           form.append(group,node('button','Salvar'));
           bind(form,async()=>{
             const data=entry(group);
