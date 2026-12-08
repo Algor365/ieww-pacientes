@@ -91,12 +91,70 @@ async function updatePatient(id,method,data,buttons){
   finally{buttons.forEach(button=>button.disabled=false);}
 }
 
+const logDate=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+const logRows=$('#log-linhas');
+const logStatus=$('#log-status');
+const logMore=$('#log-anteriores');
+let logCursor=null;
+let logActor='';
+let logRequest=0;
+
+async function loadLog(append=false){
+  const current=++logRequest;
+  const filters=new URLSearchParams({responsavel:logActor});
+  if(append&&logCursor!==null)filters.set('antes',logCursor);
+  if(!append)logRows.replaceChildren();
+  logMore.hidden=true;
+  logStatus.textContent='Carregando registros…';
+  try{
+    const entries=await api('/admin/auditoria?'+filters);
+    if(current!==logRequest)return;
+    for(const entry of entries){
+      const row=node('tr');
+      const date=new Date(entry.momento.replace(' ','T')+'Z');
+      row.append(node('td',logDate.format(date)),node('td',entry.responsavel),
+        node('td',entry.operacao.replaceAll('_',' ')),node('td',entry.entidade+' · '+entry.referencia));
+      let details=entry.detalhe;
+      try {
+        details=Object.entries(JSON.parse(entry.detalhe))
+          .map(([key,value])=>key.replaceAll('_',' ')+': '+(value===null?'—':typeof value==='object'?JSON.stringify(value):String(value))).join(' · ');
+      }catch{}
+      row.append(node('td',details||'—'));
+      logRows.append(row);
+    }
+    logCursor=entries.at(-1)?.id??null;
+    logMore.hidden=entries.length<200;
+    logStatus.textContent=entries.length?'':append?'Fim do histórico.':'Nenhum registro encontrado.';
+  }catch(error){
+    if(current!==logRequest)return;
+    logStatus.textContent=error.message;
+    logMore.hidden=!append;
+  }
+}
+
+function showLog(show){
+  $('#pacientes-aba').setAttribute('aria-pressed',String(!show));
+  $('#log-aba').setAttribute('aria-pressed',String(show));
+  $('#pacientes-painel').hidden=show;
+  $('#log-painel').hidden=!show;
+  if(show)void loadLog();
+  else logRequest++;
+}
+
+$('#pacientes-aba').addEventListener('click',()=>showLog(false));
+$('#log-aba').addEventListener('click',()=>showLog(true));
+bind($('#log-filtro'),async data=>{logActor=data.responsavel.trim();await loadLog();});
+logMore.addEventListener('click',()=>void loadLog(true));
+
 bind($('#login'),async data=>{
   session((await api('/admin/login',{method:'POST',data})).token);
   const profile=await api('/auth/me');
   managesPatients=Boolean(profile.gerencia_pacientes);
   $('#acoes-coluna').hidden=!managesPatients;
   $('#prazos-link').hidden=!profile.gerencia_prazos;
+  $('#cronograma-link').hidden=!profile.importa_cronograma;
+  $('#admin-abas').hidden=!profile.consulta_auditoria;
+  showLog(false);
   const turmas=await api('/admin/consulta/turmas');
   const placeholder=node('option','Selecione a turma');placeholder.value='';
   turma.replaceChildren(placeholder);
@@ -144,6 +202,7 @@ $('#sair').addEventListener('click',async()=>{
   try{
     await api('/auth/logout',{method:'POST'});
     session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
+    showLog(false);logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
     $('#area').hidden=true;$('#acesso').hidden=false;message();
   }catch(error){message(error.message,true);}
 });
