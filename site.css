@@ -146,7 +146,8 @@ input, select, textarea {
 }
 input[type="checkbox"] { min-height: auto; }
 
-#detalhes input[name="nome"] {
+#detalhes input[name="nome"],
+#data-limite {
   background: var(--paper);
   border-color: var(--line);
   color: var(--deep);
