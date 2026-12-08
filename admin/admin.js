@@ -2,6 +2,7 @@ import {$,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
 import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
+import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261208-usuarios';
 
 const turma=$('#turma');
 const disciplina=$('#disciplina');
@@ -14,6 +15,8 @@ let pendingAction=null;
 let selected=null;
 let requestId=0;
 let managesPatients=false;
+let consultsPatients=false;
+let exportsPatients=false;
 
 function reset(){
   selected=null;requestId++;
@@ -25,6 +28,12 @@ async function list(){
   const code=turma.value,subject=disciplina.value;
   reset();message();
   if(!code)return;
+  if(!consultsPatients){
+    selected={code,params:new URLSearchParams({turma:code,disciplina:subject})};
+    $('#total').textContent='Exportar pacientes';
+    result.hidden=false;exportButton.disabled=false;
+    return;
+  }
   const current=requestId;
   message('Carregando pacientes…');
   try{
@@ -49,7 +58,7 @@ async function list(){
       }
       rows.append(row);
     }
-    result.hidden=false;exportButton.disabled=false;message();
+    result.hidden=false;exportButton.disabled=!exportsPatients;message();
     return true;
   }catch(error){if(current===requestId)message(error.message,true);}
 }
@@ -139,7 +148,8 @@ const sections={
   pacientes:'Pacientes por turma',
   prazos:'Definir prazos',
   cronograma:'Publicar cronograma',
-  log:'Auditoria'
+  log:'Auditoria',
+  usuarios:'Usuários e permissões'
 };
 function showSection(section){
   logRequest++;
@@ -147,9 +157,11 @@ function showSection(section){
     $('#'+name+'-aba').setAttribute('aria-pressed',String(name===section));
     $('#'+name+'-painel').hidden=name!==section;
   }
-  $('#titulo-area').textContent=sections[section];
+  $('#sem-acesso-painel').hidden=Boolean(section);
+  $('#titulo-area').textContent=sections[section]??'Secretaria';
   message();
   if(section==='log')void loadLog();
+  if(section==='usuarios')void carregarUsuarios();
 }
 
 for(const name of Object.keys(sections)){
@@ -162,28 +174,31 @@ bind($('#login'),async data=>{
   session((await api('/admin/login',{method:'POST',data})).token);
   const profile=await api('/auth/me');
   managesPatients=Boolean(profile.gerencia_pacientes);
+  consultsPatients=Boolean(profile.consulta_pacientes);
+  exportsPatients=Boolean(profile.exporta_pacientes);
   $('#acoes-coluna').hidden=!managesPatients;
-  const cronogramaOnly=profile.importa_cronograma&&!profile.gerencia_prazos&&!profile.consulta_auditoria;
-  $('#pacientes-aba').hidden=cronogramaOnly;
-  $('#prazos-aba').hidden=!profile.gerencia_prazos;
-  $('#cronograma-aba').hidden=!profile.importa_cronograma;
-  $('#log-aba').hidden=!profile.consulta_auditoria;
-  $('#admin-abas').hidden=cronogramaOnly||!(profile.gerencia_prazos||profile.importa_cronograma||profile.consulta_auditoria);
-  showSection(cronogramaOnly?'cronograma':'pacientes');
-  if(cronogramaOnly){
-    $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
-    $('#upload input').focus();
-    return;
+  $('#exportar').hidden=!exportsPatients;
+  $('#pacientes-tabela').hidden=!consultsPatients;
+  const visibleTabs={
+    pacientes:consultsPatients||exportsPatients,
+    prazos:profile.gerencia_prazos,
+    cronograma:profile.importa_cronograma,
+    log:profile.consulta_auditoria,
+    usuarios:profile.gerencia_usuarios
+  };
+  const tabs=Object.keys(visibleTabs).filter(tab=>visibleTabs[tab]);
+  for(const [tab,visible] of Object.entries(visibleTabs))$('#'+tab+'-aba').hidden=!visible;
+  $('#admin-abas').hidden=tabs.length<=1;
+  if(visibleTabs.pacientes||visibleTabs.prazos){
+    const groups=await api('/admin/consulta/turmas');
+    if(visibleTabs.prazos)configurarPrazos(groups);
+    turma.replaceChildren(new Option('Selecione a turma',''),
+      ...groups.map(group=>new Option(group.codigo+' · '+group.unidade,group.codigo)));
   }
-  const turmas=await api('/admin/consulta/turmas');
-  if(profile.gerencia_prazos)configurarPrazos(turmas);
-  const placeholder=node('option','Selecione a turma');placeholder.value='';
-  turma.replaceChildren(placeholder);
-  for(const group of turmas){
-    const option=node('option',group.codigo+' · '+group.unidade);
-    option.value=group.codigo;turma.append(option);
-  }
-  $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();turma.focus();
+  $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
+  showSection(tabs[0]);
+  if(tabs[0]==='pacientes')turma.focus();
+  if(tabs[0]==='cronograma')$('#upload input').focus();
 });
 
 turma.addEventListener('change',async()=>{
@@ -207,7 +222,7 @@ turma.addEventListener('change',async()=>{
 disciplina.addEventListener('change',list);
 exportButton.addEventListener('click',async()=>{
   const selection=selected;
-  if(!selection)return;
+  if(!exportsPatients||!selection)return;
   const {code,params}=selection;
   exportButton.disabled=true;
   try{
@@ -219,12 +234,21 @@ exportButton.addEventListener('click',async()=>{
   finally{if(selected===selection)exportButton.disabled=false;}
 });
 
+function endSession(){
+  session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
+  configurarPrazos();limparCronograma();limparUsuarios();
+  showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
+  $('#area').hidden=true;$('#acesso').hidden=false;message();
+}
+
+configurarTrocaSenha(()=>{
+  endSession();
+  message('Senha alterada. Entre novamente com a nova senha.');
+});
+
 $('#sair').addEventListener('click',async()=>{
   try{
     await api('/auth/logout',{method:'POST'});
-    session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
-    configurarPrazos();limparCronograma();
-    showSection('pacientes');logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
-    $('#area').hidden=true;$('#acesso').hidden=false;message();
+    endSession();
   }catch(error){message(error.message,true);}
 });

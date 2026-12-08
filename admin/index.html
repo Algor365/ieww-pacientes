@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261208-campo-data"><script type="module" src="admin.js?v=20261208-secretaria"></script></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261208-usuarios"><script type="module" src="admin.js?v=20261208-usuarios"></script></head>
 <body class="secretaria"><header><a class="brand" href="../"><img src="../logo-instituto.png" width="437" height="91" alt="Instituto Educacional Wilson Wanderley"></a><a href="../">Portal do aluno</a></header><main><section id="acesso" class="panel access surface-3d"><div class="access-copy"><p class="eyebrow">Acesso administrativo</p><h1>Secretaria</h1></div><form id="login"><label>Identificação<input name="usuario" required autocomplete="username"></label><label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label><button>Entrar</button></form></section><section id="area" hidden><div class="intro surface-3d"><div><p class="eyebrow">Secretaria</p><h1 id="titulo-area">Pacientes por turma</h1></div><div class="actions"><button id="sair" class="secondary">Sair</button></div></div>
-<nav id="admin-abas" class="actions" aria-label="Seções administrativas" hidden><button id="pacientes-aba" type="button" class="secondary" aria-pressed="true">Pacientes</button><button id="prazos-aba" type="button" class="secondary" aria-pressed="false" hidden>Definir prazos</button><button id="cronograma-aba" type="button" class="secondary" aria-pressed="false" hidden>Publicar cronograma</button><button id="log-aba" type="button" class="secondary" aria-pressed="false">Log</button></nav>
+<nav id="admin-abas" class="actions" aria-label="Seções administrativas" hidden><button id="pacientes-aba" type="button" class="secondary" aria-pressed="true">Pacientes</button><button id="prazos-aba" type="button" class="secondary" aria-pressed="false" hidden>Definir prazos</button><button id="cronograma-aba" type="button" class="secondary" aria-pressed="false" hidden>Publicar cronograma</button><button id="log-aba" type="button" class="secondary" aria-pressed="false">Log</button><button id="usuarios-aba" type="button" class="secondary" aria-pressed="false" hidden>Usuários</button></nav>
 <section id="pacientes-painel" class="panel agenda-secretaria">
 <div class="grid"><div><label for="turma">Turma</label><select id="turma"></select></div><div><label for="disciplina">Disciplina</label><select id="disciplina" disabled></select></div></div>
 <section id="resultado" hidden><div class="intro"><h2 id="total"></h2><button id="exportar" disabled>Baixar Excel (.xlsx)</button></div>
-<div class="table-scroll"><table><thead><tr><th scope="col">Paciente-modelo</th><th scope="col">Aluno</th><th scope="col">Disciplina</th><th scope="col">Data da aula</th><th id="acoes-coluna" scope="col" hidden>Ações</th></tr></thead><tbody id="linhas"></tbody></table></div>
+<div id="pacientes-tabela" class="table-scroll"><table><thead><tr><th scope="col">Paciente-modelo</th><th scope="col">Aluno</th><th scope="col">Disciplina</th><th scope="col">Data da aula</th><th id="acoes-coluna" scope="col" hidden>Ações</th></tr></thead><tbody id="linhas"></tbody></table></div>
 </section></section>
 <section id="prazos-painel" class="panel agenda-secretaria" hidden>
         <p>Escolha a turma e a disciplina prática. A data vale para todas as aulas dessa disciplina na turma e substitui o prazo padrão do calendário.</p>
@@ -30,6 +30,35 @@
 <div class="table-scroll"><table><thead><tr><th scope="col">Data e hora</th><th scope="col">Responsável</th><th scope="col">Ação</th><th scope="col">Registro</th><th scope="col">Detalhes</th></tr></thead><tbody id="log-linhas"></tbody></table></div>
 <button id="log-anteriores" class="secondary" type="button" hidden>Carregar registros anteriores</button>
 </section>
+<section id="usuarios-painel" class="usuarios-layout" hidden>
+  <section class="panel agenda-secretaria">
+    <details id="usuarios-lista" open><summary>Lista de usuários</summary><div id="usuarios-itens"></div></details>
+    <details id="usuario-cadastro-painel"><summary>Cadastrar usuário</summary>
+      <form id="usuario-cadastro"><label>Login do novo usuário<input name="usuario" required maxlength="64" autocomplete="off"></label>
+        <label>Senha inicial<input name="senha" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+        <button>Cadastrar</button>
+      </form>
+    </details>
+  </section>
+  <section id="usuario-editor" class="panel agenda-secretaria" hidden>
+    <h2 id="usuario-nome"></h2>
+    <form id="usuario-permissoes">
+      <fieldset><legend>Permissões</legend><div id="usuario-opcoes"></div></fieldset>
+      <button id="usuario-salvar">Salvar permissões</button>
+    </form>
+    <details id="usuario-senha-painel"><summary>Alterar senha</summary>
+      <form id="usuario-senha">
+        <label>Nova senha<input name="senha" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+        <label>Confirmar nova senha<input name="confirmacao" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+        <button>Salvar senha</button>
+      </form>
+    </details>
+  </section>
+  <section class="panel agenda-secretaria" aria-labelledby="usuario-previa-titulo">
+    <h2 id="usuario-previa-titulo">O que aparece</h2><ul id="usuario-previa"></ul>
+  </section>
+</section>
+<p id="sem-acesso-painel" class="panel" hidden>Nenhuma função foi liberada para esta conta.</p>
 </section><p role="status" id="mensagem" class="message"></p>
 <dialog id="paciente-dialog" aria-labelledby="paciente-dialog-titulo">
 <form method="dialog">

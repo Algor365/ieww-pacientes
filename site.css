@@ -254,3 +254,23 @@ tbody td:first-child { font-weight: 650; }
   .access-copy { min-height: 11rem; display: flex; flex-direction: column; justify-content: end; }
   .access-copy h1 { font-size: clamp(2.35rem, 9vw, 3.7rem); }
 }
+
+
+.usuarios-layout {
+  display: grid;
+  grid-template-columns: minmax(11rem,.8fr) minmax(16rem,1.25fr) minmax(12rem,1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.usuarios-layout summary { cursor: pointer; font-weight: 650; }
+.usuarios-layout details + details, #usuario-senha-painel { margin-top: 1rem; }
+.usuarios-layout form { margin-top: .75rem; }
+#usuarios-itens { display: grid; gap: .45rem; margin-top: .75rem; }
+#usuarios-itens button { text-align: left; }
+#usuario-opcoes label { display: flex; align-items: center; gap: .55rem; }
+#usuario-opcoes input { width: auto; accent-color: #a64aea; }
+#usuario-previa { padding-left: 1.2rem; }
+.usuarios-layout .panel { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .usuarios-layout { grid-template-columns: minmax(0,1fr); }
+}
