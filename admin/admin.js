@@ -1,5 +1,8 @@
 import {$,api,session,node,message,bind} from '../api.js';
 
+import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
+import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
+
 const turma=$('#turma');
 const disciplina=$('#disciplina');
 const rows=$('#linhas');
@@ -132,17 +135,26 @@ async function loadLog(append=false){
   }
 }
 
-function showLog(show){
-  $('#pacientes-aba').setAttribute('aria-pressed',String(!show));
-  $('#log-aba').setAttribute('aria-pressed',String(show));
-  $('#pacientes-painel').hidden=show;
-  $('#log-painel').hidden=!show;
-  if(show)void loadLog();
-  else logRequest++;
+const sections={
+  pacientes:'Pacientes por turma',
+  prazos:'Definir prazos',
+  cronograma:'Publicar cronograma',
+  log:'Auditoria'
+};
+function showSection(section){
+  logRequest++;
+  for(const name of Object.keys(sections)){
+    $('#'+name+'-aba').setAttribute('aria-pressed',String(name===section));
+    $('#'+name+'-painel').hidden=name!==section;
+  }
+  $('#titulo-area').textContent=sections[section];
+  message();
+  if(section==='log')void loadLog();
 }
 
-$('#pacientes-aba').addEventListener('click',()=>showLog(false));
-$('#log-aba').addEventListener('click',()=>showLog(true));
+for(const name of Object.keys(sections)){
+  $('#'+name+'-aba').addEventListener('click',()=>showSection(name));
+}
 bind($('#log-filtro'),async data=>{logActor=data.responsavel.trim();await loadLog();});
 logMore.addEventListener('click',()=>void loadLog(true));
 
@@ -151,11 +163,20 @@ bind($('#login'),async data=>{
   const profile=await api('/auth/me');
   managesPatients=Boolean(profile.gerencia_pacientes);
   $('#acoes-coluna').hidden=!managesPatients;
-  $('#prazos-link').hidden=!profile.gerencia_prazos;
-  $('#cronograma-link').hidden=!profile.importa_cronograma;
-  $('#admin-abas').hidden=!profile.consulta_auditoria;
-  showLog(false);
+  const cronogramaOnly=profile.importa_cronograma&&!profile.gerencia_prazos&&!profile.consulta_auditoria;
+  $('#pacientes-aba').hidden=cronogramaOnly;
+  $('#prazos-aba').hidden=!profile.gerencia_prazos;
+  $('#cronograma-aba').hidden=!profile.importa_cronograma;
+  $('#log-aba').hidden=!profile.consulta_auditoria;
+  $('#admin-abas').hidden=cronogramaOnly||!(profile.gerencia_prazos||profile.importa_cronograma||profile.consulta_auditoria);
+  showSection(cronogramaOnly?'cronograma':'pacientes');
+  if(cronogramaOnly){
+    $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
+    $('#upload input').focus();
+    return;
+  }
   const turmas=await api('/admin/consulta/turmas');
+  if(profile.gerencia_prazos)configurarPrazos(turmas);
   const placeholder=node('option','Selecione a turma');placeholder.value='';
   turma.replaceChildren(placeholder);
   for(const group of turmas){
@@ -202,7 +223,8 @@ $('#sair').addEventListener('click',async()=>{
   try{
     await api('/auth/logout',{method:'POST'});
     session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
-    showLog(false);logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
+    configurarPrazos();limparCronograma();
+    showSection('pacientes');logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
     $('#area').hidden=true;$('#acesso').hidden=false;message();
   }catch(error){message(error.message,true);}
 });
