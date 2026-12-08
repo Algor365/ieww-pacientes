@@ -31,7 +31,7 @@ function showOffer(){
   $('#restaurar').hidden=!selected.data_limite;
   $('#prazo-atual').textContent=selected.data_limite
     ?'Data limite manual atual: '+new Date(selected.data_limite+'T12:00:00').toLocaleDateString('pt-BR')
-    :'Sem data manual. Vale o prazo padrão de antecedência do calendário.';
+    :'Prazo padrão: quinta-feira anterior à aula, às 23h59 (horário de Brasília).';
 }
 
 async function save(data_limite){
