@@ -1,3 +1,4 @@
+import {configurarRotacao} from './rotacao.js?v=20261209';
 import {$,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
@@ -148,6 +149,7 @@ const sections={
   pacientes:'Pacientes por turma',
   prazos:'Definir prazos',
   cronograma:'Publicar cronograma',
+  rotacao:'Rotação de macas',
   log:'Auditoria',
   usuarios:'Usuários e permissões'
 };
@@ -182,6 +184,7 @@ bind($('#login'),async data=>{
   const visibleTabs={
     pacientes:consultsPatients||exportsPatients,
     prazos:profile.gerencia_prazos,
+    rotacao:managesPatients&&!profile.somente_teste,
     cronograma:profile.importa_cronograma,
     log:profile.consulta_auditoria,
     usuarios:profile.gerencia_usuarios
@@ -192,6 +195,7 @@ bind($('#login'),async data=>{
   if(visibleTabs.pacientes||visibleTabs.prazos){
     const groups=await api('/admin/consulta/turmas');
     if(visibleTabs.prazos)configurarPrazos(groups);
+    if(visibleTabs.rotacao)configurarRotacao(groups);
     turma.replaceChildren(new Option('Selecione a turma',''),
       ...groups.map(group=>new Option(group.codigo+' · '+group.unidade,group.codigo)));
   }
@@ -236,7 +240,7 @@ exportButton.addEventListener('click',async()=>{
 
 function endSession(){
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
-  configurarPrazos();limparCronograma();limparUsuarios();
+  configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
   showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
   $('#area').hidden=true;$('#acesso').hidden=false;message();
 }

@@ -300,3 +300,11 @@ tbody td:first-child { font-weight: 650; }
 }
 .dupla-chave input:checked { background:var(--violet); border-color:var(--violet); }
 .dupla-chave input:checked::before { transform:translateX(1.04rem); background:#fff; }
+
+#rotacao-editor { min-width: 0; padding: 1rem; }
+#rotacao-capacidade { max-width: 8rem; }
+#rotacao-quadro { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .8rem; margin: 1rem 0; }
+.rotacao-coluna { border: 1px solid var(--edge-dark); border-radius: .7rem; padding: .6rem; min-width: 0; }
+.rotacao-maca { display: grid; gap: .35rem; padding: .55rem; margin: .45rem 0; border-radius: .45rem; background: #30203f; overflow-wrap: anywhere; }
+.rotacao-maca p { margin: 0; }
+#rotacao-painel button[aria-pressed="true"] { outline: 2px solid #e7bbfb; }

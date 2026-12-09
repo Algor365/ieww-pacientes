@@ -32,6 +32,7 @@ async function refresh(){
     card.append(node('h4',a.disciplina),node('p',a.turma),node('p',a.horario_definido?datetime.format(a.inicio)+'–'+datetime.format(a.termino).split(' ')[1]+' · '+a.turno:calendarDate.format(a.inicio)+' · Horário a confirmar'));
     if(a.exige_paciente_modelo){
       card.append(node('p','Prazo '+datetime.format(a.prazo)),node('p',status(a),'status'));
+      if(a.rotacao)card.append(node('p',textoRotacao(a.rotacao)));
       if(a.somente_teste)card.append(node('p','Aula de teste · horário provisório'));
       card.append(button(student.escopo==='cadastro'?'Selecionar aula':'Ver cadastros',()=>open(a.id).then(focusDetails).catch(e=>message(e.message,true))));
     }else card.append(node('p','Sem paciente-modelo'));
@@ -39,6 +40,8 @@ async function refresh(){
   }
   if(selected&&aulas.some(a=>a.id===selected))await open(selected);
 }
+const textoRotacao=rotacao=>rotacao.horario+' · Maca '+rotacao.maca;
+
 function patientFields(label='',record={}){
   const group=node('fieldset');group.append(node('legend',label));
   group.append(field('nome','Nome completo do paciente','text',record.nome));
@@ -77,6 +80,7 @@ async function open(id){
   if(selected!==id)return;
   const list=node('div',undefined,'rows');
   box.replaceChildren(node('h2',aula.disciplina),node('p',status(aula),'status'),list);
+  if(aula.rotacao)box.insertBefore(node('p',textoRotacao(aula.rotacao)),list);
   const active=aula.quantidade;
   const allowed=!aula.encerrado&&podeCadastrar(aula);
   if(!podeCadastrar(aula))box.append(node('p','Prática clínica não autorizada.'));
