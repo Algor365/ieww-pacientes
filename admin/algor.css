@@ -1,0 +1,108 @@
+:root[data-tema="algor"] {
+  color-scheme: dark;
+  --night: #0a0e1d;
+  --night-text: #eef4ff;
+  --lavender: #8faeff;
+  --panel-dark: #131a2f;
+  --field-dark: #09162b;
+  --edge-dark: #34537d;
+  --paper: #131a2f;
+  --wash: #101a2d;
+  --deep: #eef4ff;
+  --muted: #c5d3eb;
+  --line: #273c5c;
+  --violet: #8faeff;
+  --focus: #b5c8ff;
+  --algor-superficie: #111b34;
+  --algor-controle: #15243b;
+  --algor-realce: #1b3a5e;
+}
+
+[data-tema="algor"] body { background: var(--night); }
+[data-tema="algor"] header { background: var(--panel-dark); border-color: var(--edge-dark); }
+[data-tema="algor"] header > a:last-child { border-color: var(--edge-dark); }
+
+[data-tema="algor"] .panel,
+[data-tema="algor"] .card {
+  color: var(--night-text);
+  background: var(--panel-dark);
+  border-color: var(--edge-dark);
+  box-shadow: 0 12px 32px #04081466;
+}
+[data-tema="algor"] #area > .surface-3d {
+  background: linear-gradient(118deg, #101a2d, #15243b 64%, #1a2c4e);
+  border-color: var(--edge-dark);
+  box-shadow: none;
+}
+[data-tema="algor"] #area > .surface-3d p { color: var(--muted); }
+[data-tema="algor"] #area > .surface-3d .eyebrow { color: var(--lavender); }
+
+[data-tema="algor"] :is(label, .status, .message, .agenda-secretaria label) { color: var(--muted); }
+[data-tema="algor"] :is(input, select, textarea, #data-limite) {
+  color: var(--night-text);
+  background: var(--field-dark);
+  border-color: var(--edge-dark);
+  color-scheme: dark;
+  accent-color: var(--violet);
+}
+[data-tema="algor"] #usuario-opcoes input { accent-color: var(--violet); }
+
+[data-tema="algor"] button:not(.secondary),
+[data-tema="algor"] nav button[aria-pressed="true"] {
+  color: #09162b;
+  border-color: #8faeff;
+  background: #8faeff;
+  box-shadow: none;
+}
+[data-tema="algor"] button.secondary,
+[data-tema="algor"] #paciente-dialog .secondary {
+  color: var(--night-text);
+  background: var(--algor-controle);
+  border-color: var(--edge-dark);
+}
+[data-tema="algor"] nav button[aria-pressed="true"] { color: #09162b; }
+[data-tema="algor"] .secretaria .danger {
+  color: #ffd0d8;
+  background: #472334;
+  border-color: #a96376;
+}
+[data-tema="algor"] :is(.message.error, #rotacao-status.error) { color: #ffc4d1; }
+
+[data-tema="algor"] .agenda-secretaria .table-scroll { background: var(--wash); }
+[data-tema="algor"] .agenda-secretaria :is(th,td) { border-color: var(--line); }
+[data-tema="algor"] .agenda-secretaria th { color: var(--night-text); background: var(--algor-controle); }
+[data-tema="algor"] .agenda-secretaria tbody tr:nth-child(even) { background: var(--algor-superficie); }
+[data-tema="algor"] .agenda-secretaria tbody tr:hover { background: var(--algor-realce); }
+
+[data-tema="algor"] #paciente-dialog {
+  color: var(--night-text);
+  background: var(--panel-dark);
+  border-color: var(--edge-dark);
+  box-shadow: 0 20px 70px #040814bf;
+}
+[data-tema="algor"] #paciente-dialog::backdrop { background: #050914bf; }
+
+[data-tema="algor"] #rotacao-painel {
+  --rotacao-fundo: #101a2d;
+  --rotacao-bloco: #15243b;
+  --rotacao-borda: #34537d;
+  --rotacao-texto: #eef4ff;
+  --rotacao-suave: #c5d3eb;
+  --rotacao-regular: #8faeff;
+  --rotacao-dupla: #f4d477;
+  --rotacao-dep: #dfb6ff;
+  --rotacao-livre: #83e0ca;
+}
+[data-tema="algor"] #rotacao-painel button.secondary { background: var(--algor-controle); }
+[data-tema="algor"] #rotacao-painel button[aria-pressed="true"] { outline-color: var(--focus); }
+[data-tema="algor"] :is(.rotacao-resumo > :nth-child(4), .rotacao-contador) { background: #1a2c4e; }
+[data-tema="algor"] #rotacao-painel .rotacao-maca .rotacao-pessoa {
+  background: var(--algor-realce);
+  border-color: var(--tipo);
+}
+[data-tema="algor"] .rotacao-maca.dupla { background: #342a13; border-color: #9f7b31; }
+[data-tema="algor"] #rotacao-painel .rotacao-maca.dupla .rotacao-pessoa { background: #53401b; }
+[data-tema="algor"] .rotacao-maca.dependencia { background: #29203e; border-color: #886da4; }
+[data-tema="algor"] #rotacao-painel .rotacao-maca.dependencia .rotacao-pessoa { background: #39284d; }
+[data-tema="algor"] .rotacao-maca.livre { background: #102e2a; border-color: #438575; }
+[data-tema="algor"] .rotacao-maca.livre button { background: transparent; color: var(--rotacao-livre); border-color: transparent; }

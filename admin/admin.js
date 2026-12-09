@@ -1,4 +1,4 @@
-import {configurarRotacao} from './rotacao.js?v=20261209';
+import {configurarRotacao} from './rotacao.js?v=20261209-pausas';
 import {$,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
@@ -199,6 +199,7 @@ bind($('#login'),async data=>{
     turma.replaceChildren(new Option('Selecione a turma',''),
       ...groups.map(group=>new Option(group.codigo+' · '+group.unidade,group.codigo)));
   }
+  if(profile.usuario==='Algor')document.documentElement.dataset.tema='algor';
   $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
   showSection(tabs[0]);
   if(tabs[0]==='pacientes')turma.focus();
@@ -239,6 +240,7 @@ exportButton.addEventListener('click',async()=>{
 });
 
 function endSession(){
+  delete document.documentElement.dataset.tema;
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
   configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
   showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();

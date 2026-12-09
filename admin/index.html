@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261209-rotacao"><script type="module" src="admin.js?v=20261209-rotacao"></script></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261209-pausas"><link rel="stylesheet" href="algor.css?v=20261209-macas"><script type="module" src="admin.js?v=20261209-pausas"></script></head>
 <body class="secretaria"><header><a class="brand" href="../"><img src="../logo-instituto.png" width="437" height="91" alt="Instituto Educacional Wilson Wanderley"></a><a href="../">Portal do aluno</a></header><main><section id="acesso" class="panel access surface-3d"><div class="access-copy"><p class="eyebrow">Acesso administrativo</p><h1>Secretaria</h1></div><form id="login"><label>Identificação<input name="usuario" required autocomplete="username"></label><label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label><button>Entrar</button></form></section><section id="area" hidden><div class="intro surface-3d"><div><p class="eyebrow">Secretaria</p><h1 id="titulo-area">Pacientes por turma</h1></div><div class="actions"><button id="sair" class="secondary">Sair</button></div></div>
 <nav id="admin-abas" class="actions" aria-label="Seções administrativas" hidden><button id="pacientes-aba" type="button" class="secondary" aria-pressed="true">Pacientes</button><button id="rotacao-aba" class="secondary" type="button" aria-pressed="false" hidden>Rotação de macas</button><button id="prazos-aba" type="button" class="secondary" aria-pressed="false" hidden>Definir prazos</button><button id="cronograma-aba" type="button" class="secondary" aria-pressed="false" hidden>Publicar cronograma</button><button id="log-aba" type="button" class="secondary" aria-pressed="false">Log</button><button id="usuarios-aba" type="button" class="secondary" aria-pressed="false" hidden>Usuários</button></nav>
 <section id="pacientes-painel" class="panel agenda-secretaria">
@@ -8,16 +8,81 @@
 <div id="pacientes-tabela" class="table-scroll"><table><thead><tr><th scope="col">Paciente-modelo</th><th scope="col">Aluno</th><th scope="col">Disciplina</th><th scope="col">Data da aula</th><th id="acoes-coluna" scope="col" hidden>Ações</th></tr></thead><tbody id="linhas"></tbody></table></div>
 </section></section>
 <section id="rotacao-painel" class="panel agenda-secretaria" hidden>
-<div class="grid"><label>Turma da escala<select id="rotacao-turma"></select></label><label>Aula<select id="rotacao-aula" disabled></select></label></div>
-<p id="rotacao-status" role="status"></p>
-<fieldset id="rotacao-editor" hidden>
-<label>Macas por horário<input id="rotacao-capacidade" type="number" min="1" max="50" required></label>
-<p>Arraste um aluno para uma maca livre ou selecione o nome e clique na maca.</p>
-<h2>Alunos sem maca</h2><div id="rotacao-disponiveis" class="actions"></div>
-<section id="rotacao-sem-maca" hidden><h2>Pacientes com titular sem maca</h2><ul id="rotacao-pendentes"></ul></section>
-<div id="rotacao-quadro" aria-label="Escala de macas"></div>
-<div class="actions"><button id="rotacao-salvar-base" type="button"></button><button id="rotacao-salvar-aula" type="button">Salvar ajuste desta aula</button></div>
-</fieldset>
+  <div class="grid">
+    <label>Turma da escala<select id="rotacao-turma"></select></label>
+    <label>Aula<select id="rotacao-aula" disabled></select></label>
+  </div>
+  <p id="rotacao-status" role="status"></p>
+  <div id="rotacao-editor" hidden>
+    <div class="rotacao-toolbar">
+      <div class="actions" aria-label="Navegar entre aulas">
+        <button id="rotacao-anterior" type="button" class="secondary">← Aula anterior</button>
+        <button id="rotacao-proxima" type="button" class="secondary">Próxima aula →</button>
+      </div>
+      <button id="rotacao-recarregar" type="button" class="secondary">Recarregar escala</button>
+    </div>
+    <form id="rotacao-capacidade-form" class="rotacao-capacidade">
+      <label for="rotacao-capacidade">Macas por horário</label>
+      <input id="rotacao-capacidade" type="number" min="1" max="50" required>
+      <button type="submit">Aplicar quantidade</button>
+    </form>
+    <dl class="rotacao-resumo" id="rotacao-resumo"></dl>
+    <div class="rotacao-guia">
+      <p>Arraste o aluno para uma maca livre ou selecione o nome e clique na maca. Para formar dupla, solte o acompanhante sobre o titular.</p>
+      <ul class="rotacao-legenda" aria-label="Legenda do quadro">
+        <li class="regular">Regular</li><li class="dupla">Dupla</li><li class="dependencia">Dependência</li><li class="livre">Livre</li>
+      </ul>
+    </div>
+    <div id="rotacao-selecao" class="rotacao-selecao" hidden>
+      <span id="rotacao-selecionado" aria-live="polite"></span>
+      <button id="rotacao-cancelar-selecao" type="button" class="secondary">Limpar seleção</button>
+    </div>
+    <div id="rotacao-quadro" aria-label="Escala de macas" tabindex="-1"></div>
+    <div class="actions rotacao-salvar">
+      <button id="rotacao-salvar-base" type="button"></button>
+      <button id="rotacao-salvar-aula" type="button">Salvar ajuste desta aula</button>
+    </div>
+    <div class="rotacao-gestao">
+      <section class="rotacao-card-gestao" aria-labelledby="rotacao-disponiveis-titulo">
+        <h2 id="rotacao-disponiveis-titulo">Alunos sem maca</h2>
+        <div id="rotacao-disponiveis" class="actions"></div>
+        <div id="rotacao-sem-maca" hidden>
+          <h3>Pacientes com titular sem maca</h3>
+          <ul id="rotacao-pendentes"></ul>
+        </div>
+      </section>
+      <section class="rotacao-card-gestao" aria-labelledby="rotacao-dependencias-titulo">
+        <h2 id="rotacao-dependencias-titulo">Dependências da aula</h2>
+        <div id="rotacao-dependencias" class="actions"></div>
+      </section>
+    </div>
+    <section id="rotacao-pausas" class="rotacao-card-gestao" aria-labelledby="rotacao-pausas-titulo" hidden>
+      <h2 id="rotacao-pausas-titulo">Pausas na rotação</h2>
+      <label>Aluno da escala de referência<select id="rotacao-pausa-aluno"></select></label>
+      <div class="actions">
+        <button id="rotacao-retirar-mes" type="button" class="secondary">Retirar deste mês</button>
+        <button id="rotacao-travar" type="button" class="secondary">Travar rotação</button>
+      </div>
+      <ul id="rotacao-pausados"></ul>
+    </section>
+    <details id="rotacao-manual" class="rotacao-card-gestao">
+      <summary>Opções manuais de alocação e duplas</summary>
+      <div class="rotacao-gestao">
+        <form id="rotacao-alocar">
+          <h3>Alocar ou mover</h3>
+          <label>Aluno ou dependência<select id="rotacao-alocar-aluno" required></select></label>
+          <label>Maca livre<select id="rotacao-alocar-maca" required></select></label>
+          <button type="submit">Alocar na maca</button>
+        </form>
+        <form id="rotacao-dupla">
+          <h3>Formar dupla</h3>
+          <label>Titular do paciente<select id="rotacao-dupla-titular" required></select></label>
+          <label>Acompanhante<select id="rotacao-dupla-acompanhante" required></select></label>
+          <button type="submit">Criar dupla</button>
+        </form>
+      </div>
+    </details>
+  </div>
 </section>
 <section id="prazos-painel" class="panel agenda-secretaria" hidden>
         <p>Escolha a turma e a disciplina prática. A data vale para todas as aulas dessa disciplina na turma e substitui o prazo padrão do calendário.</p>
