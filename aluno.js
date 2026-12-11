@@ -7,6 +7,11 @@ function focusDetails(){
   $('#detalhes').focus({preventScroll:true});
   $('#detalhes').scrollIntoView({block:'start'});
 }
+function nomeAbreviado(nome){
+  const [primeiro,segundo]=(nome??'').trim().normalize().split(/\s+/);
+  if(!primeiro)return 'Cadastro de pacientes-modelo';
+  return segundo?primeiro+' '+segundo.slice(0,3):primeiro;
+}
 const root='/aluno/pacientes';
 const podeCadastrar=aula=>Boolean(student.pratica||aula.somente_teste&&student.pratica_teste);
 const status=a=>a.encerrado?'Prazo encerrado':a.quantidade===2?'2/2 — Completo':a.quantidade===1?'Parcial (1/2)':'Disponível (0/2)';
@@ -335,7 +340,9 @@ bind($('#login'),async data=>{
   closeSuggestions();
   const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
-  student=await api('/auth/me');$('#nome').textContent=student.nome??'Cadastro de pacientes-modelo';$('#vinculo').textContent=data.matricula.trim()+' · '+student.turma;
+  student=await api('/auth/me');
+  $('#nome').textContent=nomeAbreviado(student.nome);
+  $('#vinculo').textContent=data.matricula.trim()+' · '+student.turma;
   const nota=$('#pratica-nota');
   const dependence=$('#dependencia-aluno');
   dependence.hidden=!student.pratica;
