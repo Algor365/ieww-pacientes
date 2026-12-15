@@ -66,7 +66,7 @@ const horariosDependencia=['08:00–10:00','10:00–12:00','13:00–15:00','15:0
 
 function patientFields(label='',record={},dependencia=false){
   const group=node('fieldset');group.append(node('legend',label));
-  group.append(field('nome',dependencia?'Nome do paciente da dependência':'Nome completo do paciente','text',record.nome));
+  group.append(field('nome',dependencia?'Primeiro nome do paciente da dependência':'Primeiro nome do paciente','text',record.nome?.trim().split(/\s+/,1)[0]));
 
   const toggleLabel=node('label','Em dupla','dupla-chave');
   const toggle=node('input');
@@ -90,7 +90,7 @@ function patientFields(label='',record={},dependencia=false){
   return group;
 }
 const entry=group=>{
-  const nome=group.querySelector('[name="nome"]').value.trim();
+  const nome=group.querySelector('[name="nome"]').value.trim().split(/\s+/,1)[0];
   const partner=group.querySelector('[name="par_matricula"]');
   return {nome,par_matricula:partner.disabled?null:partner.value.trim()};
 };

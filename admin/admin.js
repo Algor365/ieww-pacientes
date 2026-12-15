@@ -141,7 +141,7 @@ function openPatientDialog(patient,method,buttons){
   $('#paciente-dialog-titulo').textContent=rename?'Editar nome':'Excluir cadastro';
   $('#paciente-dialog-campo').hidden=!rename;
   patientName.required=rename;
-  patientName.value=rename?patient.paciente:'';
+  patientName.value=rename?patient.paciente.trim().split(/\s+/,1)[0]:'';
   const detail=$('#paciente-dialog-detalhe');
   detail.hidden=rename;
   detail.textContent=rename?'':'Excluir o cadastro de '+patient.paciente+'? A vaga será liberada.';
@@ -159,7 +159,7 @@ patientDialog.addEventListener('close',()=>{
   pendingAction=null;
   if(!action||patientDialog.returnValue!=='confirmar')return;
   const {patient,method,buttons}=action;
-  const name=patientName.value.trim();
+  const name=patientName.value.trim().split(/\s+/,1)[0];
   if(method==='PATCH'&&name===patient.paciente)return;
   void updatePatient(patient.id,method,method==='PATCH'?{nome:name}:undefined,buttons);
 });
