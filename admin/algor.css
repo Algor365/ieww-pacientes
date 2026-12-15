@@ -117,3 +117,31 @@
 .atualizacoes small { display:block; text-align:center; margin-top:.4rem; color:var(--lavender); }
 #retorno-atualizacao:empty { display:none; }
 #retorno-atualizacao { margin:.85rem 0 0; }
+.atualizacoes .progresso {
+  height: 6px;
+  margin: .6rem .4rem 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #8296c03d;
+  color: #2454bd;
+}
+[data-tema="algor"] .progresso { color: #95b5ff; }
+.progresso::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: currentColor;
+  animation: progresso-atualizacao 1.15s ease-in-out infinite alternate;
+}
+@keyframes progresso-atualizacao {
+  to { transform: translateX(150%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progresso::before {
+    animation: none;
+    width: 100%;
+    background: repeating-linear-gradient(120deg,currentColor 0 6px,transparent 6px 11px);
+  }
+}

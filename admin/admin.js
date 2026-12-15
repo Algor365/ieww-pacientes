@@ -48,6 +48,7 @@ for(const key of ['alunos','cronograma']){
     const current=generation;
     const controls=[$('#atualizar-alunos'),$('#atualizar-cronograma')];
     for(const button of controls)button.disabled=true;
+    $('#progresso-'+key).hidden=false;
     feedback.textContent=key==='alunos'?'Lendo a planilha de alunos…':'Buscando o cronograma no GitHub…';
     try{
       const data=await api('/admin/atualizacoes/'+key,{method:'POST'});
@@ -64,13 +65,19 @@ for(const key of ['alunos','cronograma']){
       }
       if(current===generation&&consultsPatients&&turma.value&&!disciplina.disabled)await list();
     }catch(error){if(current===generation)feedback.textContent=error.message;}
-    finally{if(current===generation)for(const button of controls)button.disabled=false;}
+    finally{
+      if(current===generation){
+        $('#progresso-'+key).hidden=true;
+        for(const button of controls)button.disabled=false;
+      }
+    }
   });
 }
 
 function reset(){
   selected=null;requestId++;
   refresh.disabled=true;
+  $('#progresso-pacientes').hidden=true;
   $('#hora-pacientes').textContent=turma.value?'Consulta pendente':'Selecione uma turma';
   result.hidden=true;exportButton.disabled=true;
   rows.replaceChildren();
@@ -87,6 +94,7 @@ async function list(){
     return;
   }
   const current=requestId;
+  $('#progresso-pacientes').hidden=false;
   message('Carregando pacientes…');
   try{
     const params=new URLSearchParams({turma:code,disciplina:subject});
@@ -114,7 +122,12 @@ async function list(){
     result.hidden=false;exportButton.disabled=!exportsPatients;message();
     return true;
   }catch(error){if(current===requestId){$('#hora-pacientes').textContent='Consulta não concluída';message(error.message,true);}}
-  finally{if(current===requestId)refresh.disabled=false;}
+  finally{
+    if(current===requestId){
+      refresh.disabled=false;
+      $('#progresso-pacientes').hidden=true;
+    }
+  }
 }
 
 function openPatientDialog(patient,method,buttons){
@@ -301,6 +314,7 @@ function endSession(){
   feedback.textContent='';
   for(const key of ['alunos','cronograma']){
     $('#atualizar-'+key).disabled=false;
+    $('#progresso-'+key).hidden=true;
     $('#hora-'+key).textContent='';
   }
   delete document.documentElement.dataset.tema;
