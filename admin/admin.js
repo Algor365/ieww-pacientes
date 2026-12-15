@@ -24,7 +24,7 @@ const feedback=$('#retorno-atualizacao');
 const stamp=(key,time)=>{
   $('#hora-'+key).textContent=time?'Atualizado em '+new Date(time).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem atualização manual';
 };
-let generation=0;
+let generation=0,feedbackTimer;
 function setGroups(groups){
   const code=turma.value;
   turma.replaceChildren(new Option('Selecione a turma',''),
@@ -45,6 +45,7 @@ refresh.addEventListener('click',()=>void list());
 for(const key of ['alunos','cronograma']){
   const control=$('#atualizar-'+key);
   control.addEventListener('click',async()=>{
+    clearTimeout(feedbackTimer);
     const current=generation;
     const controls=[$('#atualizar-alunos'),$('#atualizar-cronograma')];
     for(const button of controls)button.disabled=true;
@@ -54,9 +55,10 @@ for(const key of ['alunos','cronograma']){
       const data=await api('/admin/atualizacoes/'+key,{method:'POST'});
       if(current!==generation)return;
       stamp(key,data.atualizado_em);
-      feedback.textContent=key==='alunos'
+      const resumo=key==='alunos'
         ?`Novos alunos: ${data.alunos}. Novos vínculos: ${data.vinculos}. Alunos reativados: ${data.ativados}.`
         :`Aulas publicadas: ${data.publicadas}. Reagendadas: ${data.reagendadas}. Pendências: ${data.pendencias}. Conflitos: ${data.conflitos}.`;
+      feedback.textContent=resumo;
       if(key==='alunos'&&consultsPatients){
         try{
           const groups=await api('/admin/consulta/turmas');
@@ -64,6 +66,9 @@ for(const key of ['alunos','cronograma']){
         }catch{if(current===generation)feedback.textContent+=' Entre novamente para recarregar as turmas.';}
       }
       if(current===generation&&consultsPatients&&turma.value&&!disciplina.disabled)await list();
+      if(current===generation&&feedback.textContent===resumo&&!data.conflitos&&!data.pendencias){
+        feedbackTimer=setTimeout(()=>{feedback.textContent='';},4000);
+      }
     }catch(error){if(current===generation)feedback.textContent=error.message;}
     finally{
       if(current===generation){
@@ -311,6 +316,7 @@ exportButton.addEventListener('click',async()=>{
 
 function endSession(){
   generation++;
+  clearTimeout(feedbackTimer);
   feedback.textContent='';
   for(const key of ['alunos','cronograma']){
     $('#atualizar-'+key).disabled=false;
