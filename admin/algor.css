@@ -106,3 +106,14 @@
 [data-tema="algor"] #rotacao-painel .rotacao-maca.dependencia .rotacao-pessoa { background: #39284d; }
 [data-tema="algor"] .rotacao-maca.livre { background: #102e2a; border-color: #438575; }
 [data-tema="algor"] .rotacao-maca.livre button { background: transparent; color: var(--rotacao-livre); border-color: transparent; }
+
+.atualizacoes { margin-bottom:1rem; padding:1rem; }
+.atualizacoes .atalhos {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  gap:1rem;
+}
+.atualizacoes button { width:100%; }
+.atualizacoes small { display:block; text-align:center; margin-top:.4rem; color:var(--lavender); }
+#retorno-atualizacao:empty { display:none; }
+#retorno-atualizacao { margin:.85rem 0 0; }

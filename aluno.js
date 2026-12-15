@@ -7,11 +7,6 @@ function focusDetails(){
   $('#detalhes').focus({preventScroll:true});
   $('#detalhes').scrollIntoView({block:'start'});
 }
-function nomeAbreviado(nome){
-  const [primeiro,segundo]=(nome??'').trim().normalize().split(/\s+/);
-  if(!primeiro)return 'Cadastro de pacientes-modelo';
-  return segundo?primeiro+' '+segundo.slice(0,3):primeiro;
-}
 const root='/aluno/pacientes';
 const podeCadastrar=aula=>Boolean(student.pratica||aula.somente_teste&&student.pratica_teste);
 const status=a=>a.encerrado?'Prazo encerrado':a.quantidade===2?'2/2 — Completo':a.quantidade===1?'Parcial (1/2)':'Disponível (0/2)';
@@ -136,7 +131,7 @@ function renderPacientes(list,records,recarregar){
     if(p.dependencia)row.append(node('p',p.disciplina+' · '+p.turma+' · '+p.dia.split('-').reverse().join('/')+
       (p.horario!=null?' · '+horariosDependencia[p.horario]:'')));
     if(p.par_nome)row.append(node('p','Em dupla com '+p.par_nome));
-    if(Boolean(student.pratica)&&p.prazo>Date.now()&&p.status==='ativo'){
+    if((student.pratica||p.dependencia&&student.pode_dependencia)&&p.prazo>Date.now()&&p.status==='ativo'){
       const actions=node('div',undefined,'actions');
       for(const [label,verb] of [['Editar','PATCH'],['Substituir','POST']]){
         actions.append(button(label,()=>{
@@ -169,61 +164,24 @@ function cadastroDependencia(){
   toggle.type='checkbox';
   toggle.setAttribute('role','switch');
   label.prepend(toggle);
-
-  const content=node('div');
-  content.hidden=true;
-  const form=node('form');
-  const turma=field('turma','Turma da dependência');
-  const input=turma.querySelector('input');
-  input.maxLength=64;
-  input.autocomplete='off';
-  const suggestions=node('ul',undefined,'turma-sugestoes');
-  suggestions.hidden=true;
-  suggestions.id='turmas-dependencia';
-  suggestions.setAttribute('aria-label','Turmas encontradas');
-  input.setAttribute('aria-controls',suggestions.id);
-  const state=node('p');
-  state.setAttribute('aria-live','polite');
-  const details=node('div');
+  const content=node('div'),form=node('form'),choice=node('label','Aula liberada');
+  const select=node('select'),details=node('div'),records=node('div',undefined,'rows');
   const first=patientFields('Paciente da dependência',{},true);
   const feedback=node('p',undefined,'dependencia-retorno');
   feedback.setAttribute('role','status');
-  feedback.setAttribute('aria-atomic','true');
   details.append(first,node('button','Cadastrar paciente em dependência'),feedback);
-  const records=node('div',undefined,'rows');
-  let request=0,code='',lesson=null;
-  function clearSelection(){
-    lesson=null;
-    details.hidden=true;
-    state.textContent='';
+  choice.append(select);
+  form.append(choice,details);
+  content.append(form,records);
+  section.append(label,content);
+  content.hidden=true;
+  let request=0,lessons=[];
+  select.onchange=()=>{
+    request++;
+    form.querySelectorAll('input').forEach(input=>{input.value='';if(input.type==='checkbox'){input.checked=false;input.dispatchEvent(new Event('change'));}});
     feedback.textContent='';
-  }
-  clearSelection();
-  async function loadLesson(value){
-    const current=++request;
-    code=value;
-    clearSelection();
-    state.textContent='Buscando a próxima aula…';
-    try{
-      const result=await api('/aluno/dependencia/proxima-aula?'+new URLSearchParams({turma:value}));
-      if(current!==request)return;
-      lesson=result.aula;
-      details.hidden=!lesson;
-      state.textContent=lesson?lesson.disciplina+' · '+lesson.dia.split('-').reverse().join('/'):
-        'Nenhuma aula futura com cadastro de paciente-modelo aberto nesta turma.';
-    }catch(error){if(current===request)state.textContent=error.message;}
-  }
-  const close=buscaTurmas(form,input,suggestions,loadLesson);
-  input.addEventListener('input',()=>{request++;code='';clearSelection();});
-  const search=()=>{
-    if(input.value.trim()){close();void loadLesson(input.value.trim());}
+    details.hidden=!select.value;
   };
-  input.addEventListener('keydown',event=>{
-    if(event.key==='Enter'){
-      event.preventDefault();
-      search();
-    }
-  });
   async function loadRecords(){
     if(!section.isConnected||!student||student.escopo==='cadastro')return;
     const patients=await api(root+'?dependencia=1');
@@ -232,27 +190,35 @@ function cadastroDependencia(){
       await refreshAtendimentos();
     });
   }
-  toggle.addEventListener('change',()=>{
+  toggle.addEventListener('change',async()=>{
+    const current=++request;
     content.hidden=!toggle.checked;
-    if(toggle.checked){
-      input.focus();
-      void loadRecords().catch(error=>message(error.message,true));
-    }else{
-      request++;code='';form.reset();close();clearSelection();records.replaceChildren();
-    }
+    details.hidden=true;
+    form.reset();
+    feedback.textContent='';
+    records.replaceChildren();
+    select.disabled=true;
+    select.replaceChildren(new Option('Carregando…',''));
+    if(!toggle.checked)return;
+    void loadRecords().catch(error=>message(error.message,true));
+    try{
+      lessons=await api('/aluno/dependencias');
+      if(current!==request)return;
+      select.replaceChildren(...lessons.map(a=>new Option(a.disciplina+' · '+a.turma+' · '+a.dia.split('-').reverse().join('/')+' · '+a.turno,a.id)));
+      if(!lessons.length)select.add(new Option('Nenhuma aula liberada com prazo aberto',''));
+      select.disabled=lessons.length<2;
+      details.hidden=!lessons.length;
+    }catch(error){select.replaceChildren(new Option(error.message,''));}
   });
-  section.append(label,content);
-  content.append(form,records);
-  form.append(turma,suggestions,button('Buscar próxima aula',search),state,details);
   bind(form,async()=>{
     const current=request;
     feedback.textContent='';
     feedback.classList.remove('error');
-    if(!lesson||!code)return;
-    const selectedLesson=lesson, profile=student;
+    const selectedLesson=lessons.find(a=>a.id===select.value),profile=student;
+    if(!selectedLesson)return;
     try{
       const result=await api(root,{method:'POST',data:{
-        aula_id:selectedLesson.id,dependencia:{turma:code},pacientes:[entry(first)]
+        aula_id:selectedLesson.id,dependencia:{turma:selectedLesson.turma,inicio:selectedLesson.inicio},pacientes:[entry(first)]
       }});
       if(student===profile&&result.rotacao){
         atendimentosRequest++;
@@ -341,19 +307,22 @@ bind($('#login'),async data=>{
   const result=await api('/auth/login',{method:'POST',data:accessCode?{...data,codigo:accessCode}:data});
   session(result.token);
   student=await api('/auth/me');
-  $('#nome').textContent=nomeAbreviado(student.nome);
-  $('#vinculo').textContent=data.matricula.trim()+' · '+student.turma;
+  $('#nome').textContent='Matrícula '+student.matricula.replace(/\.0$/,'');
+  $('#vinculo').textContent=student.turma;
   const nota=$('#pratica-nota');
   const dependence=$('#dependencia-aluno');
-  dependence.hidden=!student.pratica;
-  dependence.replaceChildren(...(student.pratica?[cadastroDependencia()]:[]));
-  nota.hidden=Boolean(student.pratica)&&!student.pratica_teste;
+  const onlyDependence=student.tipo_vinculo==='dependencia';
+  dependence.hidden=!student.pode_dependencia;
+  dependence.replaceChildren(...(student.pode_dependencia?[cadastroDependencia()]:[]));
+  $('#aulas-titulo').hidden=$('#aulas').hidden=onlyDependence;
+  nota.hidden=onlyDependence||Boolean(student.pratica)&&!student.pratica_teste;
   nota.textContent=student.pratica_teste?'Acesso de teste liberado para esta turma.':'Cadastro de pacientes ainda não liberado para esta matrícula. Consulte a secretaria.';
   await refresh();
   $('#acesso').hidden=true;$('#area').hidden=false;
   $('#login').reset();accessCode=null;
   window.scrollTo(0,0);
   $('#nome').focus({preventScroll:true});
+  if(onlyDependence)dependence.querySelector('[role="switch"]')?.click();
   const available=aulas.filter(aula=>aula.exige_paciente_modelo&&podeCadastrar(aula)&&!aula.encerrado&&aula.quantidade<2);
   if(available.length===1){
     await open(available[0].id);

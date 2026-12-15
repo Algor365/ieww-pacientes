@@ -19,8 +19,59 @@ let managesPatients=false;
 let consultsPatients=false;
 let exportsPatients=false;
 
+const refresh=$('#atualizar-pacientes');
+const feedback=$('#retorno-atualizacao');
+const stamp=(key,time)=>{
+  $('#hora-'+key).textContent=time?'Atualizado em '+new Date(time).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem atualização manual';
+};
+let generation=0;
+function setGroups(groups){
+  const code=turma.value;
+  turma.replaceChildren(new Option('Selecione a turma',''),
+    ...groups.map(group=>new Option(group.codigo+' · '+group.unidade,group.codigo)));
+  if(groups.some(group=>group.codigo===code))turma.value=code;
+}
+async function setupUpdates(profile){
+  const canSync=profile.sincroniza_alunos||profile.importa_cronograma;
+  $('#grupo-alunos').hidden=!profile.sincroniza_alunos;
+  $('#grupo-cronograma').hidden=!profile.importa_cronograma;
+  if(!canSync)return;
+  try{
+    const last=await api('/admin/atualizacoes');
+    for(const key of ['alunos','cronograma'])stamp(key,last[key]);
+  }catch{feedback.textContent='Horários das sincronizações indisponíveis.';}
+}
+refresh.addEventListener('click',()=>void list());
+for(const key of ['alunos','cronograma']){
+  const control=$('#atualizar-'+key);
+  control.addEventListener('click',async()=>{
+    const current=generation;
+    const controls=[$('#atualizar-alunos'),$('#atualizar-cronograma')];
+    for(const button of controls)button.disabled=true;
+    feedback.textContent=key==='alunos'?'Lendo a planilha de alunos…':'Buscando o cronograma no GitHub…';
+    try{
+      const data=await api('/admin/atualizacoes/'+key,{method:'POST'});
+      if(current!==generation)return;
+      stamp(key,data.atualizado_em);
+      feedback.textContent=key==='alunos'
+        ?`Novos alunos: ${data.alunos}. Novos vínculos: ${data.vinculos}. Alunos reativados: ${data.ativados}.`
+        :`Aulas publicadas: ${data.publicadas}. Reagendadas: ${data.reagendadas}. Pendências: ${data.pendencias}. Conflitos: ${data.conflitos}.`;
+      if(key==='alunos'&&consultsPatients){
+        try{
+          const groups=await api('/admin/consulta/turmas');
+          if(current===generation)setGroups(groups);
+        }catch{if(current===generation)feedback.textContent+=' Entre novamente para recarregar as turmas.';}
+      }
+      if(current===generation&&consultsPatients&&turma.value&&!disciplina.disabled)await list();
+    }catch(error){if(current===generation)feedback.textContent=error.message;}
+    finally{if(current===generation)for(const button of controls)button.disabled=false;}
+  });
+}
+
 function reset(){
   selected=null;requestId++;
+  refresh.disabled=true;
+  $('#hora-pacientes').textContent=turma.value?'Consulta pendente':'Selecione uma turma';
   result.hidden=true;exportButton.disabled=true;
   rows.replaceChildren();
 }
@@ -59,9 +110,11 @@ async function list(){
       }
       rows.append(row);
     }
+    stamp('pacientes',Date.now());
     result.hidden=false;exportButton.disabled=!exportsPatients;message();
     return true;
-  }catch(error){if(current===requestId)message(error.message,true);}
+  }catch(error){if(current===requestId){$('#hora-pacientes').textContent='Consulta não concluída';message(error.message,true);}}
+  finally{if(current===requestId)refresh.disabled=false;}
 }
 
 function openPatientDialog(patient,method,buttons){
@@ -100,7 +153,7 @@ async function updatePatient(id,method,data,buttons){
     await api('/admin/consulta/pacientes/'+id,{method,data});
     if(current!==requestId)return;
     if(await list())message(method==='PATCH'?'Nome atualizado.':'Paciente excluído. Vaga liberada.');
-  }catch(error){if(current===requestId)message(error.message,true);}
+  }catch(error){if(current===requestId){$('#hora-pacientes').textContent='Consulta não concluída';message(error.message,true);}}
   finally{buttons.forEach(button=>button.disabled=false);}
 }
 
@@ -149,12 +202,15 @@ const sections={
   pacientes:'Pacientes por turma',
   prazos:'Definir prazos',
   cronograma:'Publicar cronograma',
+  dependencias:'Dependências',
   rotacao:'Rotação de macas',
   log:'Auditoria',
   usuarios:'Usuários e permissões'
 };
 function showSection(section){
   logRequest++;
+  $('#grupo-pacientes').hidden=section!=='pacientes'||!consultsPatients;
+  $('#atualizacoes').hidden=!$('.atalhos > div:not([hidden])');
   for(const name of Object.keys(sections)){
     $('#'+name+'-aba').setAttribute('aria-pressed',String(name===section));
     $('#'+name+'-painel').hidden=name!==section;
@@ -184,6 +240,7 @@ bind($('#login'),async data=>{
   const visibleTabs={
     pacientes:consultsPatients||exportsPatients,
     prazos:profile.gerencia_prazos,
+    dependencias:managesPatients&&!profile.somente_teste,
     rotacao:managesPatients&&!profile.somente_teste,
     cronograma:profile.importa_cronograma,
     log:profile.consulta_auditoria,
@@ -196,9 +253,9 @@ bind($('#login'),async data=>{
     const groups=await api('/admin/consulta/turmas');
     if(visibleTabs.prazos)configurarPrazos(groups);
     if(visibleTabs.rotacao)configurarRotacao(groups);
-    turma.replaceChildren(new Option('Selecione a turma',''),
-      ...groups.map(group=>new Option(group.codigo+' · '+group.unidade,group.codigo)));
+    setGroups(groups);
   }
+  await setupUpdates(profile);
   if(profile.usuario==='Algor')document.documentElement.dataset.tema='algor';
   $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
   showSection(tabs[0]);
@@ -240,8 +297,15 @@ exportButton.addEventListener('click',async()=>{
 });
 
 function endSession(){
+  generation++;
+  feedback.textContent='';
+  for(const key of ['alunos','cronograma']){
+    $('#atualizar-'+key).disabled=false;
+    $('#hora-'+key).textContent='';
+  }
   delete document.documentElement.dataset.tema;
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
+  depBusca.reset();limparDependencias();
   configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
   showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
   $('#area').hidden=true;$('#acesso').hidden=false;message();
@@ -257,4 +321,90 @@ $('#sair').addEventListener('click',async()=>{
     await api('/auth/logout',{method:'POST'});
     endSession();
   }catch(error){message(error.message,true);}
+});
+
+const depBusca=$('#dep-busca'),depFicha=$('#dep-ficha'),depTurma=$('#dep-turma'),depAula=$('#dep-aula');
+const depSalvar=$('#dep-salvar'),depInfo=$('#dep-info'),depVoltar=$('#dep-voltar');
+let depAluno,depEditando,depVersao=0;
+const depUrl=mat=>'/admin/dependencias?'+new URLSearchParams({matricula:mat});
+const depData=a=>a.dia.split('-').reverse().join('/')+' · '+new Date(a.inicio).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
+function limparDependencias(){
+  depVersao++;
+  depAluno=null;
+  depFicha.hidden=true;
+  $('#dep-lista').replaceChildren();
+  $('#dep-aluno').textContent=$('#dep-origem').textContent='';
+  editarDependencia(null);
+}
+function editarDependencia(item){
+  depEditando=item;
+  depVoltar.hidden=!item;
+  depSalvar.textContent=item?'Salvar alteração':'Liberar dependência';
+  depSalvar.disabled=depAula.disabled=true;
+  depAula.replaceChildren(new Option('Selecione a turma',''));
+  depTurma.value='';
+  depInfo.textContent=item?'Alterando '+item.disciplina+' · '+item.codigo+' · '+depData(item):'A liberação vale para uma aula. A maca é atribuída no cadastro do paciente.';
+}
+depVoltar.onclick=()=>editarDependencia(null);
+depBusca.oninput=limparDependencias;
+depTurma.onchange=async()=>{
+  const codigo=depTurma.value,versao=++depVersao;
+  depSalvar.disabled=depAula.disabled=true;
+  depAula.replaceChildren(new Option(codigo?'Carregando…':'Selecione a turma',''));
+  if(!codigo)return;
+  try{
+    const items=await api('/admin/dependencias?'+new URLSearchParams({turma:codigo}));
+    if(versao!==depVersao||codigo!==depTurma.value)return;
+    const livres=items.filter(a=>!depAluno.liberacoes.some(l=>l.aula_id===a.id&&l.aberta));
+    depAula.replaceChildren(new Option(livres.length?'Selecione a aula':'Nenhuma aula aberta para liberar',''),
+      ...livres.map(a=>new Option(a.disciplina+' · '+depData(a),a.id)));
+    livres.forEach((a,i)=>depAula.options[i+1].dataset.inicio=a.inicio);
+    depAula.disabled=!livres.length;
+  }catch(error){message(error.message,true);}
+};
+depAula.onchange=()=>depSalvar.disabled=!depAula.value;
+async function carregarDependencias(mat){
+  limparDependencias();
+  const versao=depVersao;
+  const aluno=await api(depUrl(mat));
+  if(versao!==depVersao)return;
+  depAluno=aluno;
+  $('#dep-aluno').textContent=aluno.nome+' · '+aluno.matricula.replace(/\.0$/,'');
+  $('#dep-origem').textContent='Turma de origem: '+(aluno.origens.join(', ')||'Sem turma regular');
+  depTurma.replaceChildren(...Array.from(turma.options).filter(o=>!aluno.origens.includes(o.value)).map(o=>new Option(o.text,o.value)));
+  const lista=$('#dep-lista');
+  if(!aluno.liberacoes.length)lista.append(node('p','Nenhuma dependência liberada.'));
+  for(const item of aluno.liberacoes){
+    const row=node('div',undefined,'actions');
+    row.append(node('span',item.codigo+' · '+item.disciplina+' · '+depData(item)+' · '+(item.aberta?'Liberada':'Encerrada ou indisponível')));
+    if(item.reservada)row.append(node('strong','Paciente cadastrado. Cancele o cadastro antes de alterar a liberação.'));
+    else{
+      const editar=node('button','Alterar','secondary'),cancelar=node('button','Cancelar liberação','secondary');
+      editar.onclick=()=>{editarDependencia(item);depTurma.focus();};
+      cancelar.onclick=async()=>{
+        if(!confirm('Cancelar a liberação de '+aluno.nome+' em '+item.disciplina+' · '+depData(item)+'?'))return;
+        cancelar.disabled=true;
+        try{await salvarDependencia('DELETE',item);}catch(error){message(error.message,true);}
+        finally{cancelar.disabled=false;}
+      };
+      row.append(editar,cancelar);
+    }
+    lista.append(row);
+  }
+  depFicha.hidden=false;
+}
+async function salvarDependencia(method,item){
+  const aluno=depAluno;
+  const data=item?{anterior:item.aula_id,inicioAnterior:item.inicio}:{};
+  if(method!=='DELETE')Object.assign(data,{turma:depTurma.value,aula_id:depAula.value,inicio:Number(depAula.selectedOptions[0].dataset.inicio)});
+  await api(depUrl(aluno.matricula),{method,data});
+  if(depAluno!==aluno)return;
+  await carregarDependencias(aluno.matricula);
+  message(method==='DELETE'?'Liberação cancelada.':item?'Liberação alterada.':'Dependência liberada.');
+}
+bind(depBusca,data=>carregarDependencias(data.matricula.trim()));
+bind($('#dep-form'),async()=>{
+  if(!depAluno||!depAula.value)return;
+  await salvarDependencia(depEditando?'PATCH':'POST',depEditando);
+  depSalvar.disabled=!depAula.value;
 });
