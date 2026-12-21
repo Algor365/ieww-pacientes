@@ -1,5 +1,5 @@
 const local=['localhost','127.0.0.1'].includes(location.hostname);
-const endpoint=local?'http://127.0.0.1:8787':'https://ieww-pacientes-api.direcao-615.workers.dev';
+export const endpoint=local?'http://127.0.0.1:8787':'https://ieww-pacientes-api.direcao-615.workers.dev';
 let token='';
 export const session=value=>{token=value;};
 export async function api(path,{method='GET',data,file,raw=false}={}){
@@ -10,6 +10,7 @@ export async function api(path,{method='GET',data,file,raw=false}={}){
   const r=await fetch(endpoint+'/api'+path,{headers,method,body:file??(data===undefined?undefined:JSON.stringify(data)),cache:'no-store'});
   if(!r.ok){
     const {erro}=await r.json().catch(()=>({}));
+    if(r.status===503)window.dispatchEvent(new CustomEvent('servico-indisponivel',{detail:erro}));
     throw new Error(erro??'Serviço temporariamente indisponível.');
   }
   return raw?r.blob():r.json();

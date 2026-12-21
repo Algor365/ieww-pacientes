@@ -145,3 +145,12 @@
     background: repeating-linear-gradient(120deg,currentColor 0 6px,transparent 6px 11px);
   }
 }
+
+#consumo,#estado-banco,#ocorrencias {padding:1rem;margin:1rem 0;border:1px solid currentColor;border-radius:12px;overflow-wrap:anywhere}
+#consumo>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+#medidas {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.7rem;margin-top:.6rem}
+#medidas small {grid-column:1/-1}
+#medidas meter {display:block;width:100%}
+#estado-banco,.aviso-cota {background:#fff0cd;color:#673600;border-radius:6px;padding:.5rem;font-weight:600}
+#ocorrencias summary {cursor:pointer;font-weight:600}
+#ocorrencias li {margin-block:.6rem}

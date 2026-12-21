@@ -1,10 +1,54 @@
 import {configurarRotacao} from './rotacao.js?v=20261209-pausas';
-import {$,api,session,node,message,bind} from '../api.js';
+import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
 import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
 import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261208-excluir-usuario';
 
+const alerta=$('#estado-banco');
+function avisar(texto){
+  alerta.hidden=!texto;
+  alerta.textContent=texto||'';
+}
+window.addEventListener('servico-indisponivel',e=>avisar(e.detail||'Serviço indisponível.'));
+async function diagnostico(){
+  try{
+    const resposta=await fetch(endpoint+'/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    const dados=await resposta.json();
+    avisar(resposta.ok&&dados.banco==='conectado'?'':dados.erro||'Banco indisponível.');
+  }catch{avisar('Não foi possível verificar o banco. Confira a conexão e recarregue a página.');}
+}
+void diagnostico();
+const medidas=$('#medidas');
+const ocorrencias=$('#ocorrencias');
+let monitor;
+async function consumo(){
+  const current=generation;
+  const control=$('#consultar-consumo');
+  if(control.disabled||$('#consumo').hidden)return;
+  control.disabled=true;
+  try{
+    const dados=await api('/admin/consumo');
+    if(current!==generation)return;
+    medidas.replaceChildren();
+    if(!dados||new Date(dados.instante).toISOString().slice(0,10)!==new Date().toISOString().slice(0,10)){
+      medidas.textContent='Sem coleta para o dia atual.';return;
+    }
+    const antigo=Date.now()-dados.instante>30*60000;
+    for(const [nome,n,limite] of [['Leituras',dados.leitura,5000000],['Gravações',dados.escrita,100000]]){
+      const pct=n*100/limite;
+      const faixa=[100,95,85,70].find(v=>pct>=v);
+      const msg=faixa===100?'Limite atingido · ':faixa?'Alerta de '+faixa+'% · ':'';
+      const linha=node('div',msg+nome+' '+n.toLocaleString('pt-BR')+' de '+limite.toLocaleString('pt-BR')+' ('+pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%)');
+      if(faixa)linha.className='aviso-cota';
+      const barra=node('meter');barra.max=limite;barra.value=n;barra.setAttribute('aria-label',nome);
+      linha.append(barra);medidas.append(linha);
+    }
+    medidas.append(node('small',(antigo?'Coleta atrasada · ':'')+'Última coleta às '+new Date(dados.instante).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · Renovação às 21h de Brasília.'));
+  }catch(error){if(current===generation)medidas.textContent=error.message;}
+  finally{control.disabled=false;}
+}
+$('#consultar-consumo').onclick=()=>{void diagnostico();void consumo();};
 const turma=$('#turma');
 const disciplina=$('#disciplina');
 const rows=$('#linhas');
@@ -46,6 +90,7 @@ for(const key of ['alunos','cronograma']){
   const control=$('#atualizar-'+key);
   control.addEventListener('click',async()=>{
     clearTimeout(feedbackTimer);
+    if(key==='cronograma')ocorrencias.hidden=true;
     const current=generation;
     const controls=[$('#atualizar-alunos'),$('#atualizar-cronograma')];
     for(const button of controls)button.disabled=true;
@@ -59,6 +104,13 @@ for(const key of ['alunos','cronograma']){
         ?`Novos alunos: ${data.alunos}. Novos vínculos: ${data.vinculos}. Alunos reativados: ${data.ativados}.`
         :`Aulas publicadas: ${data.publicadas}. Reagendadas: ${data.reagendadas}. Pendências: ${data.pendencias}. Conflitos: ${data.conflitos}.`;
       feedback.textContent=resumo;
+      if(key==='cronograma'){
+        const itens=data.detalhes||[];
+        ocorrencias.hidden=!itens.length;
+        ocorrencias.open=!!itens.length;
+        ocorrencias.querySelector('ul').replaceChildren(...itens.map(item=>node('li',
+          [item.linha?'Linha '+item.linha:'',item.turma,item.disciplina,item.dia,item.motivo].filter(Boolean).join(' · '))));
+      }
       if(key==='alunos'&&consultsPatients){
         try{
           const groups=await api('/admin/consulta/turmas');
@@ -274,6 +326,12 @@ bind($('#login'),async data=>{
     setGroups(groups);
   }
   await setupUpdates(profile);
+  avisar('');
+  $('#consumo').hidden=profile.somente_teste||!(profile.sincroniza_alunos||profile.importa_cronograma||profile.gerencia_usuarios);
+  if(!$('#consumo').hidden){
+    void consumo();
+    monitor=setInterval(()=>{if(!document.hidden)void consumo();},900000);
+  }
   if(profile.usuario==='Algor')document.documentElement.dataset.tema='algor';
   $('#acesso').hidden=true;$('#area').hidden=false;$('#login').reset();
   showSection(tabs[0]);
@@ -316,6 +374,9 @@ exportButton.addEventListener('click',async()=>{
 
 function endSession(){
   generation++;
+  clearInterval(monitor);
+  $('#consumo').hidden=true;medidas.replaceChildren();
+  ocorrencias.hidden=true;ocorrencias.querySelector('ul').replaceChildren();
   clearTimeout(feedbackTimer);
   feedback.textContent='';
   for(const key of ['alunos','cronograma']){
