@@ -441,10 +441,12 @@ provaDisc.onchange=()=>{
   for(const aula of aulasProvas.filter(a=>a.id===provaDisc.value)){
     const [inicio,fim]=aula.dia.split(',');
     const data=inicio.split('-').reverse().join('/');
-    const rotulo=fim?data.slice(0,2)+' e '+fim.slice(8)+'/'+fim.slice(5,7)+'/'+fim.slice(2,4):data;
+    const rotulo=inicio==='teste'?'Teste · Sem data':fim?data.slice(0,2)+' e '+fim.slice(8)+'/'+fim.slice(5,7)+'/'+fim.slice(2,4):data;
     provaDia.add(new Option(rotulo,aula.dia));
   }
-  provaDia.disabled=!provaDisc.value;
+  const teste=provaDia.options.length===2&&provaDia.options[1].value==='teste';
+  provaDia.disabled=!provaDisc.value||teste;
+  if(teste){provaDia.value='teste';void provaDia.onchange();}
 };
 const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,dia:provaDia.value});
 provaDia.onchange=async()=>{
@@ -460,9 +462,9 @@ provaDia.onchange=async()=>{
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
       provaLinhas.append(tr);
     }
-    provaTotal.textContent=!alunos.length?'Nenhuma dependência liberada para esta disciplina nesta data.':alunos.length===1?'1 registro':alunos.length+' registros';
+    provaTotal.textContent=!alunos.length?(provaDia.value==='teste'?'Nenhuma dependência de teste.':'Nenhuma dependência liberada para esta disciplina nesta data.'):alunos.length===1?'1 registro':alunos.length+' registros';
     $('#provas-tabela').hidden=!alunos.length;
-    provaExcel.hidden=!exportsPatients||!alunos.length;
+    provaExcel.hidden=!exportsPatients||(!alunos.length&&provaDia.value!=='teste');
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
 };
 provaExcel.onclick=async()=>{
@@ -482,7 +484,7 @@ const depBusca=$('#dep-busca'),depFicha=$('#dep-ficha'),depTurma=$('#dep-turma')
 const depSalvar=$('#dep-salvar'),depInfo=$('#dep-info'),depVoltar=$('#dep-voltar');
 let depAluno,depEditando,depVersao=0;
 const depUrl=mat=>'/admin/dependencias?'+new URLSearchParams({matricula:mat});
-const depData=a=>a.dia.split('-').reverse().join('/')+' · '+new Date(a.inicio).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
+const depData=a=>a.dia==='teste'?'Sem data':a.dia.split('-').reverse().join('/')+' · '+new Date(a.inicio).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
 function limparDependencias(){
   depVersao++;
   depAluno=null;
