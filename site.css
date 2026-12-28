@@ -424,3 +424,5 @@ tbody td:first-child { font-weight: 650; }
 #rotacao-pausas label { margin-top: .6rem; max-width: 26rem; }
 #rotacao-pausados { list-style: none; padding: 0; margin-bottom: 0; }
 #rotacao-pausados li { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .35rem 0; }
+
+#dep-busca > button { place-self: end start; margin-bottom: .25rem; padding: .5rem .9rem; }
