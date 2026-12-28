@@ -3,7 +3,7 @@ import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
 import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
-import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261208-excluir-usuario';
+import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261228-permissoes';
 
 const alerta=$('#estado-banco');
 function avisar(texto){
@@ -61,7 +61,7 @@ let selected=null;
 let requestId=0;
 let managesPatients=false;
 let consultsPatients=false;
-let exportsPatients=false;
+let exportsPatients=false,exportsProvas=false,gerenciaDependencias=false;
 
 const refresh=$('#atualizar-pacientes');
 const feedback=$('#retorno-atualizacao');
@@ -76,9 +76,9 @@ function setGroups(groups){
   if(groups.some(group=>group.codigo===code))turma.value=code;
 }
 async function setupUpdates(profile){
-  const canSync=profile.sincroniza_alunos||profile.importa_cronograma;
+  const canSync=profile.sincroniza_alunos||profile.atualiza_cronograma;
   $('#grupo-alunos').hidden=!profile.sincroniza_alunos;
-  $('#grupo-cronograma').hidden=!profile.importa_cronograma;
+  $('#grupo-cronograma').hidden=!profile.atualiza_cronograma;
   if(!canSync)return;
   try{
     const last=await api('/admin/atualizacoes');
@@ -286,7 +286,7 @@ function showSection(section){
     $('#'+name+'-aba').setAttribute('aria-pressed',String(name===section));
     $('#'+name+'-painel').hidden=name!==section;
   }
-  $('#sem-acesso-painel').hidden=Boolean(section);
+  $('#sem-acesso-painel').hidden=Boolean(section)||!$('#atualizacoes').hidden;
   $('#titulo-area').textContent=sections[section]??'Secretaria';
   message();
   if(section==='provas')void carregarProvas();
@@ -306,15 +306,18 @@ bind($('#login'),async data=>{
   managesPatients=Boolean(profile.gerencia_pacientes);
   consultsPatients=Boolean(profile.consulta_pacientes);
   exportsPatients=Boolean(profile.exporta_pacientes);
+  exportsProvas=Boolean(profile.exporta_provas);
+  gerenciaDependencias=Boolean(profile.gerencia_dependencias);
+  $('#provas-acoes').hidden=!gerenciaDependencias;
   $('#acoes-coluna').hidden=!managesPatients;
   $('#exportar').hidden=!exportsPatients;
   $('#pacientes-tabela').hidden=!consultsPatients;
   const visibleTabs={
     pacientes:consultsPatients||exportsPatients,
     prazos:profile.gerencia_prazos,
-    dependencias:managesPatients&&!profile.somente_teste,
-    provas:managesPatients&&!profile.somente_teste,
-    rotacao:managesPatients&&!profile.somente_teste,
+    dependencias:profile.gerencia_dependencias,
+    provas:profile.consulta_provas,
+    rotacao:profile.gerencia_rotacao,
     cronograma:profile.importa_cronograma,
     log:profile.consulta_auditoria,
     usuarios:profile.gerencia_usuarios
@@ -322,7 +325,7 @@ bind($('#login'),async data=>{
   const tabs=Object.keys(visibleTabs).filter(tab=>visibleTabs[tab]);
   for(const [tab,visible] of Object.entries(visibleTabs))$('#'+tab+'-aba').hidden=!visible;
   $('#admin-abas').hidden=tabs.length<=1;
-  if(visibleTabs.pacientes||visibleTabs.prazos){
+  if(visibleTabs.pacientes||visibleTabs.prazos||visibleTabs.dependencias||visibleTabs.rotacao){
     const groups=await api('/admin/consulta/turmas');
     if(visibleTabs.prazos)configurarPrazos(groups);
     if(visibleTabs.rotacao)configurarRotacao(groups);
@@ -330,7 +333,7 @@ bind($('#login'),async data=>{
   }
   await setupUpdates(profile);
   avisar('');
-  $('#consumo').hidden=profile.somente_teste||!(profile.sincroniza_alunos||profile.importa_cronograma||profile.gerencia_usuarios);
+  $('#consumo').hidden=profile.somente_teste||!(profile.sincroniza_alunos||profile.atualiza_cronograma||profile.gerencia_usuarios);
   if(!$('#consumo').hidden){
     void consumo();
     monitor=setInterval(()=>{if(!document.hidden)void consumo();},900000);
@@ -538,7 +541,8 @@ provaMes.onchange=async()=>{
       tr.dataset[aluno.regular?'regular':'dep']='';
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
       const acoes=node('td');
-      for(const aula of aluno.aulas)acoes.append(acaoDependencia(aluno,aula,teste));
+      acoes.hidden=!gerenciaDependencias;
+      for(const aula of aluno.aulas??[])acoes.append(acaoDependencia(aluno,aula,teste));
       tr.append(acoes);
       provaLinhas.append(tr);
     }
@@ -549,7 +553,7 @@ provaMes.onchange=async()=>{
       provaMat.value='';
       provaTotal.textContent=teste?'Nenhum aluno de teste.':'Nenhum aluno para esta disciplina neste mês.';
     }
-    provaExcel.hidden=!exportsPatients||(!alunos.length&&!teste);
+    provaExcel.hidden=!exportsProvas||(!alunos.length&&!teste);
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
 };
 provaExcel.onclick=async()=>{

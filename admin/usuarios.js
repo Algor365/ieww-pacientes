@@ -2,9 +2,15 @@ import {$,api,node,message,bind,button} from '../api.js';
 
 const capabilities=[
   ['consulta_pacientes','Consultar pacientes'],
-  ['exporta_pacientes','Baixar Excel'],
+  ['exporta_pacientes','Baixar Excel de pacientes'],
   ['gerencia_pacientes','Editar e cancelar cadastros'],
   ['gerencia_prazos','Definir prazos'],
+  ['gerencia_dependencias','Gerenciar dependências'],
+  ['consulta_provas','Liberação de Provas'],
+  ['exporta_provas','Baixar Excel de provas'],
+  ['gerencia_rotacao','Rotação de macas'],
+  ['sincroniza_alunos','Sincronizar alunos'],
+  ['atualiza_cronograma','Atualizar cronograma'],
   ['importa_cronograma','Publicar cronograma'],
   ['consulta_auditoria','Log']
 ];
@@ -42,8 +48,8 @@ function showUser(account){
     control.name=key;
     control.checked=account[key];
     control.disabled=account.gerencia_usuarios||
-      (account.somente_teste&&['gerencia_prazos','consulta_auditoria','importa_cronograma'].includes(key))||
-      (account.papel!=='secretaria'&&['gerencia_pacientes','gerencia_prazos'].includes(key));
+      (account.somente_teste&&['gerencia_prazos','consulta_auditoria','importa_cronograma','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos', 'atualiza_cronograma'].includes(key))||
+      (account.papel!=='secretaria'&&['gerencia_pacientes','gerencia_prazos','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos'].includes(key));
     label.prepend(control);
     return label;
   });
@@ -67,6 +73,8 @@ export async function carregarUsuarios(preferred=active?.usuario){
 }
 
 permissions.addEventListener('change',event=>{
+  if(event.target.name==='consulta_provas'&&!event.target.checked)permissions.elements.exporta_provas.checked=false;
+  if(event.target.name==='exporta_provas'&&event.target.checked)permissions.elements.consulta_provas.checked=true;
   if(event.target.name==='consulta_pacientes'&&!event.target.checked)
     permissions.elements.gerencia_pacientes.checked=false;
   if(event.target.name==='gerencia_pacientes'&&event.target.checked)
