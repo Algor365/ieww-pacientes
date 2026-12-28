@@ -411,11 +411,13 @@ $('#sair').addEventListener('click',async()=>{
 const provaDisc=$('#provas-disciplina'),provaExcel=$('#provas-excel');
 const provaAno=$('#provas-ano'),provaMes=$('#provas-mes');
 const mesesProvas=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const provaMat=$('#provas-matricula');
 const provaTotal=$('#provas-total'),provaLinhas=$('#provas-linhas');
 let aulasProvas=[],versaoProvas=0;
 function limparProvas(){
   versaoProvas++;
   provaLinhas.replaceChildren();
+  provaMat.disabled=true;
   $('#provas-tabela').hidden=provaExcel.hidden=true;
   provaExcel.disabled=false;
   provaTotal.textContent='';
@@ -424,6 +426,7 @@ async function carregarProvas(){
   limparProvas();
   const versao=versaoProvas;
   aulasProvas=[];
+  provaMat.value='';
   provaDisc.disabled=true;
   provaDisc.replaceChildren(new Option('Selecione a disciplina',''));
   reiniciarPeriodo();
@@ -462,6 +465,39 @@ provaAno.onchange=()=>{
   for(const mes of new Set(meses))provaMes.add(new Option(mesesProvas[Number(mes.slice(5))-1],mes));
 };
 const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,...(provaAno.value==='teste'?{dia:'teste'}:{mes:provaMes.value})});
+function filtrarMatricula(){
+  const termo=provaMat.value.trim().toUpperCase();
+  let total=0;
+  for(const linha of provaLinhas.rows){
+    linha.hidden=!linha.cells[0].textContent.toUpperCase().includes(termo);
+    if(!linha.hidden)total++;
+  }
+  $('#provas-tabela').hidden=!total;
+  provaTotal.textContent=!total?'Matrícula não encontrada nesta lista.':total===1?'1 registro':total+' registros';
+}
+provaMat.oninput=filtrarMatricula;
+function acaoDependencia(aluno,aula,teste){
+  const data=teste?'Sem data':depData(aula);
+  const apagar=node('button',aluno.aulas.length===1?'Apagar dependência':'Apagar · '+data,'secondary');
+  apagar.type='button';
+  apagar.onclick=async()=>{
+    const resumo=aluno.nome+' ('+aluno.matricula+') · '+aluno.disciplina+' · '+aluno.destino+' · '+data;
+    if(!confirm('Apagar a dependência de '+resumo+'? O aluno perderá a permissão de enviar paciente-modelo para esta aula.'))return;
+    const versao=versaoProvas;
+    apagar.disabled=true;
+    try{
+      await api(depUrl(aluno.matricula),{method:'DELETE',data:{anterior:aula.aula_id,inicioAnterior:aula.inicio}});
+      if(versao===versaoProvas){
+        message('Dependência apagada. '+resumo);
+        await provaMes.onchange();
+      }
+    }catch(e){
+      if(versao===versaoProvas)provaTotal.textContent=e.message;
+      apagar.disabled=false;
+    }
+  };
+  return apagar;
+}
 provaMes.onchange=async()=>{
   limparProvas();
   const teste=provaAno.value==='teste';
@@ -469,15 +505,23 @@ provaMes.onchange=async()=>{
   const versao=versaoProvas;
   provaTotal.textContent='Consultando alunos…';
   try{
-    const alunos=await api('/admin/provas?'+filtroProvas());
+    const alunos=await api('/admin/provas?acoes=1&'+filtroProvas());
     if(versao!==versaoProvas)return;
     for(const aluno of alunos){
       const tr=node('tr');
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
+      const acoes=node('td');
+      for(const aula of aluno.aulas)acoes.append(acaoDependencia(aluno,aula,teste));
+      tr.append(acoes);
       provaLinhas.append(tr);
     }
-    provaTotal.textContent=!alunos.length?(teste?'Nenhuma dependência de teste.':'Nenhuma dependência liberada para esta disciplina neste mês.'):alunos.length===1?'1 registro':alunos.length+' registros';
-    $('#provas-tabela').hidden=!alunos.length;
+    if(alunos.length){
+      provaMat.disabled=false;
+      filtrarMatricula();
+    }else{
+      provaMat.value='';
+      provaTotal.textContent=teste?'Nenhuma dependência de teste.':'Nenhuma dependência liberada para esta disciplina neste mês.';
+    }
     provaExcel.hidden=!exportsPatients||(!alunos.length&&!teste);
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
 };
