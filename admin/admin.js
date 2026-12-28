@@ -273,6 +273,7 @@ const sections={
   prazos:'Definir prazos',
   cronograma:'Publicar cronograma',
   dependencias:'Dependências',
+  provas:'Liberação de Provas',
   rotacao:'Rotação de macas',
   log:'Auditoria',
   usuarios:'Usuários e permissões'
@@ -288,6 +289,7 @@ function showSection(section){
   $('#sem-acesso-painel').hidden=Boolean(section);
   $('#titulo-area').textContent=sections[section]??'Secretaria';
   message();
+  if(section==='provas')void carregarProvas();
   if(section==='log')void loadLog();
   if(section==='usuarios')void carregarUsuarios();
 }
@@ -311,6 +313,7 @@ bind($('#login'),async data=>{
     pacientes:consultsPatients||exportsPatients,
     prazos:profile.gerencia_prazos,
     dependencias:managesPatients&&!profile.somente_teste,
+    provas:managesPatients&&!profile.somente_teste,
     rotacao:managesPatients&&!profile.somente_teste,
     cronograma:profile.importa_cronograma,
     log:profile.consulta_auditoria,
@@ -387,6 +390,7 @@ function endSession(){
   delete document.documentElement.dataset.tema;
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
   depBusca.reset();limparDependencias();
+  limparProvas();aulasProvas=[];provaDisc.replaceChildren();provaDia.replaceChildren();
   configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
   showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
   $('#area').hidden=true;$('#acesso').hidden=false;message();
@@ -403,6 +407,72 @@ $('#sair').addEventListener('click',async()=>{
     endSession();
   }catch(error){message(error.message,true);}
 });
+
+const provaDisc=$('#provas-disciplina'),provaDia=$('#provas-dia'),provaExcel=$('#provas-excel');
+const provaTotal=$('#provas-total'),provaLinhas=$('#provas-linhas');
+let aulasProvas=[],versaoProvas=0;
+function limparProvas(){
+  versaoProvas++;
+  provaLinhas.replaceChildren();
+  $('#provas-tabela').hidden=provaExcel.hidden=true;
+  provaExcel.disabled=false;
+  provaTotal.textContent='';
+}
+async function carregarProvas(){
+  limparProvas();
+  const versao=versaoProvas;
+  aulasProvas=[];
+  provaDisc.disabled=provaDia.disabled=true;
+  provaDisc.replaceChildren(new Option('Selecione a disciplina',''));
+  provaDia.replaceChildren(new Option('Selecione a data',''));
+  provaTotal.textContent='Consultando aulas…';
+  try{
+    const aulas=await api('/admin/provas');
+    if(versao!==versaoProvas)return;
+    aulasProvas=aulas;
+    for(const [id,nome] of new Map(aulas.map(a=>[a.id,a.nome])))provaDisc.add(new Option(nome,id));
+    provaDisc.disabled=!aulas.length;
+    provaTotal.textContent=aulas.length?'Selecione a disciplina e a data da aula.':'Nenhuma aula encerrada com dependência liberada.';
+  }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
+}
+provaDisc.onchange=()=>{
+  limparProvas();
+  provaDia.replaceChildren(new Option('Selecione a data',''));
+  for(const aula of aulasProvas.filter(a=>a.id===provaDisc.value))
+    provaDia.add(new Option(aula.dia.split('-').reverse().join('/'),aula.dia));
+  provaDia.disabled=!provaDisc.value;
+};
+const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,dia:provaDia.value});
+provaDia.onchange=async()=>{
+  limparProvas();
+  if(!provaDia.value)return;
+  const versao=versaoProvas;
+  provaTotal.textContent='Consultando alunos…';
+  try{
+    const alunos=await api('/admin/provas?'+filtroProvas());
+    if(versao!==versaoProvas)return;
+    for(const aluno of alunos){
+      const tr=node('tr');
+      for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
+      provaLinhas.append(tr);
+    }
+    provaTotal.textContent=alunos.length===1?'1 registro':alunos.length+' registros';
+    $('#provas-tabela').hidden=!alunos.length;
+    provaExcel.hidden=!exportsPatients||!alunos.length;
+  }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
+};
+provaExcel.onclick=async()=>{
+  const versao=versaoProvas;
+  provaExcel.disabled=true;
+  try{
+    const file=await api('/admin/provas.xlsx?'+filtroProvas(),{raw:true});
+    if(versao!==versaoProvas)return;
+    const link=node('a');link.href=URL.createObjectURL(file);
+    link.download='liberacao-provas-'+provaDia.value+'.xlsx';
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500);
+  }catch(e){if(versao===versaoProvas)message(e.message,true);}
+  finally{if(versao===versaoProvas)provaExcel.disabled=false;}
+};
 
 const depBusca=$('#dep-busca'),depFicha=$('#dep-ficha'),depTurma=$('#dep-turma'),depAula=$('#dep-aula');
 const depSalvar=$('#dep-salvar'),depInfo=$('#dep-info'),depVoltar=$('#dep-voltar');
