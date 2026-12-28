@@ -579,6 +579,9 @@ function limparDependencias(){
   depAluno=null;
   depFicha.hidden=true;
   $('#dep-lista').replaceChildren();
+  $('#dep-historico').replaceChildren();
+  $('#dep-historico-tabela').hidden=$('#dep-vinculos').hidden=true;
+  $('#dep-resumo').textContent=$('#dep-vinculos').textContent='';
   $('#dep-aluno').textContent=$('#dep-origem').textContent='';
   editarDependencia(null);
 }
@@ -609,12 +612,30 @@ depTurma.onchange=async()=>{
   }catch(error){message(error.message,true);}
 };
 depAula.onchange=()=>depSalvar.disabled=!depAula.value;
+function mostrarHistorico(aluno){
+  const historico=aluno.liberacoes.filter(item=>item.encerrada);
+  $('#dep-resumo').textContent=historico.length
+    ?'Aulas encerradas com liberação registrada. A presença não foi confirmada pelo sistema.'
+    :'Nenhuma dependência registrada em aula encerrada.';
+  $('#dep-historico-tabela').hidden=!historico.length;
+  for(const item of historico){
+    const linha=node('tr');
+    for(const valor of [item.disciplina,item.codigo,item.dia.split('-').reverse().join('/')])linha.append(node('td',valor));
+    $('#dep-historico').append(linha);
+  }
+  if(aluno.turmasDependencia?.length){
+    const vinculos=$('#dep-vinculos');
+    vinculos.textContent='Turmas de dependência na planilha: '+aluno.turmasDependencia.join(', ')+'. O vínculo com a turma, por si só, não identifica a disciplina nem a data da aula.';
+    vinculos.hidden=false;
+  }
+}
 async function carregarDependencias(mat){
   limparDependencias();
   const versao=depVersao;
   const aluno=await api(depUrl(mat));
   if(versao!==depVersao)return;
   depAluno=aluno;
+  mostrarHistorico(aluno);
   $('#dep-aluno').textContent=aluno.nome+' · '+aluno.matricula.replace(/\.0$/,'');
   $('#dep-origem').textContent='Turma de origem: '+(aluno.origens.join(', ')||'Sem turma regular');
   depTurma.replaceChildren(...Array.from(turma.options).filter(o=>!aluno.origens.includes(o.value)).map(o=>new Option(o.text,o.value)));
