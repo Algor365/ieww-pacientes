@@ -432,7 +432,7 @@ async function carregarProvas(){
     aulasProvas=aulas;
     for(const [id,nome] of new Map(aulas.map(a=>[a.id,a.nome])))provaDisc.add(new Option(nome,id));
     provaDisc.disabled=!aulas.length;
-    provaTotal.textContent=aulas.length?'Selecione a disciplina e a data da aula.':'Nenhuma aula encerrada com dependência liberada.';
+    provaTotal.textContent=aulas.length?'Selecione a disciplina e a data da aula.':'Nenhuma aula encerrada no cronograma.';
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
 }
 provaDisc.onchange=()=>{
@@ -456,7 +456,7 @@ provaDia.onchange=async()=>{
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
       provaLinhas.append(tr);
     }
-    provaTotal.textContent=alunos.length===1?'1 registro':alunos.length+' registros';
+    provaTotal.textContent=!alunos.length?'Nenhuma dependência liberada para esta disciplina nesta data.':alunos.length===1?'1 registro':alunos.length+' registros';
     $('#provas-tabela').hidden=!alunos.length;
     provaExcel.hidden=!exportsPatients||!alunos.length;
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
