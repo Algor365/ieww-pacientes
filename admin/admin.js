@@ -467,10 +467,20 @@ provaAno.onchange=()=>{
 const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,...(provaAno.value==='teste'?{dia:'teste'}:{mes:provaMes.value})});
 function filtrarMatricula(){
   const termo=provaMat.value.trim().toUpperCase();
-  let total=0;
+  let total=0,turmaAtual,dependencias;
   for(const linha of provaLinhas.rows){
+    if(linha.cells[0].tagName==='TH'){
+      linha.hidden=true;
+      if(linha.className==='turma'){turmaAtual=linha;dependencias=null;}
+      else dependencias=linha;
+      continue;
+    }
     linha.hidden=!linha.cells[0].textContent.toUpperCase().includes(termo);
-    if(!linha.hidden)total++;
+    if(!linha.hidden){
+      total++;
+      turmaAtual.hidden=false;
+      if(dependencias)dependencias.hidden=false;
+    }
   }
   $('#provas-tabela').hidden=!total;
   provaTotal.textContent=!total?'Matrícula não encontrada nesta lista.':total===1?'1 registro':total+' registros';
@@ -507,8 +517,25 @@ provaMes.onchange=async()=>{
   try{
     const alunos=await api('/admin/provas?acoes=1&'+filtroProvas());
     if(versao!==versaoProvas)return;
+    function faixa(texto,classe){
+      const tr=node('tr',undefined,classe),th=node('th',texto);
+      th.colSpan=5;
+      tr.append(th);
+      provaLinhas.append(tr);
+    }
+    let turmaAtual='',dependencias=false;
     for(const aluno of alunos){
+      if(turmaAtual!==aluno.destino){
+        turmaAtual=aluno.destino;
+        faixa('Turma '+turmaAtual,'turma');
+        dependencias=false;
+      }
+      if(!aluno.regular&&!dependencias){
+        faixa('Dependências','dependencias');
+        dependencias=true;
+      }
       const tr=node('tr');
+      tr.dataset[aluno.regular?'regular':'dep']='';
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
       const acoes=node('td');
       for(const aula of aluno.aulas)acoes.append(acaoDependencia(aluno,aula,teste));
@@ -520,7 +547,7 @@ provaMes.onchange=async()=>{
       filtrarMatricula();
     }else{
       provaMat.value='';
-      provaTotal.textContent=teste?'Nenhuma dependência de teste.':'Nenhuma dependência liberada para esta disciplina neste mês.';
+      provaTotal.textContent=teste?'Nenhum aluno de teste.':'Nenhum aluno para esta disciplina neste mês.';
     }
     provaExcel.hidden=!exportsPatients||(!alunos.length&&!teste);
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}

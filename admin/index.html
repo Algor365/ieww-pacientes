@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261221-consumo"><script type="module" src="admin.js?v=20261228-remover"></script></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261228-turmas"><script type="module" src="admin.js?v=20261228-turmas"></script></head>
 <body class="secretaria"><header><a class="brand" href="../"><img src="../logo-instituto.png" width="437" height="91" alt="Instituto Educacional Wilson Wanderley"></a><a href="../">Portal do aluno</a></header><main><p id="estado-banco" role="alert" hidden></p><section id="acesso" class="panel access surface-3d"><div class="access-copy"><p class="eyebrow">Acesso administrativo</p><h1>Secretaria</h1></div><form id="login"><label>Identificação<input name="usuario" required autocomplete="username"></label><label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label><button>Entrar</button></form></section><section id="area" hidden><div class="intro surface-3d"><div><p class="eyebrow">Secretaria</p><h1 id="titulo-area">Pacientes por turma</h1></div><div class="actions"><button id="sair" class="secondary">Sair</button></div></div>
 <section id="consumo" hidden aria-label="Consumo do banco">
 <div><strong>Cloudflare D1 · Cota diária</strong> <button type="button" class="secondary" id="consultar-consumo">Consultar consumo</button></div>
@@ -18,9 +18,9 @@
 <div id="pacientes-tabela" class="table-scroll"><table><thead><tr><th scope="col">Paciente-modelo</th><th scope="col">Aluno</th><th scope="col">Disciplina</th><th scope="col">Data da aula</th><th id="acoes-coluna" scope="col" hidden>Ações</th></tr></thead><tbody id="linhas"></tbody></table></div>
 </section></section>
 <section id="provas-painel" class="panel agenda-secretaria" hidden>
-  <p>Alunos com dependência liberada em aulas encerradas, mesmo sem envio de paciente-modelo. Confira a presença antes de liberar a prova.</p>
+  <p>Cada turma mostra os alunos regulares ativos e, em seguida, as dependências liberadas. Confira a presença antes de liberar a prova.</p>
   <div class="grid">
-    <label>Disciplina da dependência<select id="provas-disciplina" disabled></select></label>
+    <label>Disciplina da prova<select id="provas-disciplina" disabled></select></label>
     <label>Ano<select id="provas-ano" disabled></select></label>
     <label>Mês<select id="provas-mes" disabled></select></label>
     <label>Matrícula<input id="provas-matricula" type="search" placeholder="Digite a matrícula" autocomplete="off" maxlength="16" disabled></label>
@@ -30,7 +30,7 @@
     <button type="button" id="provas-excel" hidden>Baixar lista completa (.xlsx)</button>
   </div>
   <div class="table-scroll" id="provas-tabela" hidden>
-    <table aria-label="Alunos com dependência liberada">
+    <table aria-label="Alunos regulares e dependências por turma">
       <thead><tr><th scope="col">Matrícula</th><th scope="col">Nome</th><th scope="col">Turma de origem</th><th scope="col">Turma da aula</th><th scope="col">Ações</th></tr></thead>
       <tbody id="provas-linhas"></tbody>
     </table>

@@ -154,3 +154,6 @@
 #estado-banco,.aviso-cota {background:#fff0cd;color:#673600;border-radius:6px;padding:.5rem;font-weight:600}
 #ocorrencias summary {cursor:pointer;font-weight:600}
 #ocorrencias li {margin-block:.6rem}
+
+#provas-linhas th { text-align:left; color:#102332; background:#00ffff; }
+#provas-linhas .dependencias th { background:#ffff00; }
