@@ -390,7 +390,7 @@ function endSession(){
   delete document.documentElement.dataset.tema;
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
   depBusca.reset();limparDependencias();
-  limparProvas();aulasProvas=[];provaDisc.replaceChildren();provaDia.replaceChildren();
+  limparProvas();aulasProvas=[];provaDisc.replaceChildren();provaAno.replaceChildren();provaMes.replaceChildren();provaDia.replaceChildren();
   configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
   showSection();logRows.replaceChildren();logStatus.textContent='';logActor='';logCursor=null;$('#log-filtro').reset();
   $('#area').hidden=true;$('#acesso').hidden=false;message();
@@ -409,6 +409,8 @@ $('#sair').addEventListener('click',async()=>{
 });
 
 const provaDisc=$('#provas-disciplina'),provaDia=$('#provas-dia'),provaExcel=$('#provas-excel');
+const provaAno=$('#provas-ano'),provaMes=$('#provas-mes');
+const mesesProvas=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const provaTotal=$('#provas-total'),provaLinhas=$('#provas-linhas');
 let aulasProvas=[],versaoProvas=0;
 function limparProvas(){
@@ -424,7 +426,7 @@ async function carregarProvas(){
   aulasProvas=[];
   provaDisc.disabled=provaDia.disabled=true;
   provaDisc.replaceChildren(new Option('Selecione a disciplina',''));
-  provaDia.replaceChildren(new Option('Selecione a data',''));
+  reiniciarPeriodo();
   provaTotal.textContent='Consultando aulas…';
   try{
     const aulas=await api('/admin/provas');
@@ -432,26 +434,51 @@ async function carregarProvas(){
     aulasProvas=aulas;
     for(const [id,nome] of new Map(aulas.map(a=>[a.id,a.nome])))provaDisc.add(new Option(nome,id));
     provaDisc.disabled=!aulas.length;
-    provaTotal.textContent=aulas.length?'Selecione a disciplina e a data da aula.':'Nenhuma aula encerrada no cronograma.';
+    provaTotal.textContent=aulas.length?'Selecione a disciplina, o ano e o mês.':'Nenhuma aula encerrada no cronograma.';
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
 }
+function reiniciarPeriodo(){
+  provaAno.replaceChildren(new Option('Selecione o ano',''));
+  provaMes.replaceChildren(new Option('Selecione o mês',''));
+  provaDia.replaceChildren(new Option('Todas as datas',''));
+  provaAno.disabled=provaMes.disabled=provaDia.disabled=true;
+}
+const diasProvas=()=>aulasProvas.filter(a=>a.id===provaDisc.value).map(a=>a.dia);
 provaDisc.onchange=()=>{
   limparProvas();
-  provaDia.replaceChildren(new Option('Selecione a data',''));
-  for(const aula of aulasProvas.filter(a=>a.id===provaDisc.value)){
-    const [inicio,fim]=aula.dia.split(',');
-    const data=inicio.split('-').reverse().join('/');
-    const rotulo=inicio==='teste'?'Teste · Sem data':fim?data.slice(0,2)+' e '+fim.slice(8)+'/'+fim.slice(5,7)+'/'+fim.slice(2,4):data;
-    provaDia.add(new Option(rotulo,aula.dia));
-  }
-  const teste=provaDia.options.length===2&&provaDia.options[1].value==='teste';
-  provaDia.disabled=!provaDisc.value||teste;
-  if(teste){provaDia.value='teste';void provaDia.onchange();}
+  reiniciarPeriodo();
+  const anos=new Set(diasProvas().map(d=>d==='teste'?d:d.slice(0,4)));
+  for(const ano of anos)provaAno.add(new Option(ano==='teste'?'Sem data':ano,ano));
+  const teste=anos.size===1&&anos.has('teste');
+  provaAno.disabled=!anos.size||teste;
+  if(teste){provaAno.value='teste';provaAno.onchange();}
 };
-const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,dia:provaDia.value});
+provaAno.onchange=()=>{
+  limparProvas();
+  const teste=provaAno.value==='teste';
+  provaMes.replaceChildren(new Option(teste?'Sem data':'Selecione o mês',''));
+  provaDia.replaceChildren(new Option(teste?'Teste · Sem data':'Todas as datas',teste?'teste':''));
+  provaDia.disabled=true;
+  provaMes.disabled=!provaAno.value||teste;
+  if(teste){void provaDia.onchange();return;}
+  const meses=diasProvas().filter(d=>d.startsWith(provaAno.value+'-')).map(d=>d.slice(0,7));
+  for(const mes of new Set(meses))provaMes.add(new Option(mesesProvas[Number(mes.slice(5))-1],mes));
+};
+provaMes.onchange=()=>{
+  provaDia.replaceChildren(new Option('Todas as datas',''));
+  for(const dia of diasProvas().filter(d=>provaMes.value&&d.startsWith(provaMes.value+'-'))){
+    const [inicio,fim]=dia.split(',');
+    const data=inicio.split('-').reverse().join('/');
+    const rotulo=fim?data.slice(0,2)+' e '+fim.slice(8)+'/'+fim.slice(5,7)+'/'+fim.slice(2,4):data;
+    provaDia.add(new Option(rotulo,dia));
+  }
+  provaDia.disabled=!provaMes.value;
+  void provaDia.onchange();
+};
+const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,...(provaDia.value?{dia:provaDia.value}:{mes:provaMes.value})});
 provaDia.onchange=async()=>{
   limparProvas();
-  if(!provaDia.value)return;
+  if(!provaDia.value&&!provaMes.value)return;
   const versao=versaoProvas;
   provaTotal.textContent='Consultando alunos…';
   try{
@@ -462,7 +489,7 @@ provaDia.onchange=async()=>{
       for(const valor of [aluno.matricula,aluno.nome,aluno.origem??'Não informada',aluno.destino])tr.append(node('td',valor));
       provaLinhas.append(tr);
     }
-    provaTotal.textContent=!alunos.length?(provaDia.value==='teste'?'Nenhuma dependência de teste.':'Nenhuma dependência liberada para esta disciplina nesta data.'):alunos.length===1?'1 registro':alunos.length+' registros';
+    provaTotal.textContent=!alunos.length?(provaDia.value==='teste'?'Nenhuma dependência de teste.':provaDia.value?'Nenhuma dependência liberada para esta disciplina nesta data.':'Nenhuma dependência liberada para esta disciplina neste mês.'):alunos.length===1?'1 registro':alunos.length+' registros';
     $('#provas-tabela').hidden=!alunos.length;
     provaExcel.hidden=!exportsPatients||(!alunos.length&&provaDia.value!=='teste');
   }catch(e){if(versao===versaoProvas)provaTotal.textContent=e.message;}
@@ -474,7 +501,7 @@ provaExcel.onclick=async()=>{
     const file=await api('/admin/provas.xlsx?'+filtroProvas(),{raw:true});
     if(versao!==versaoProvas)return;
     const link=node('a');link.href=URL.createObjectURL(file);
-    link.download='liberacao-provas-'+provaDia.value.replace(',','_')+'.xlsx';
+    link.download='liberacao-provas-'+(provaDia.value||provaMes.value).replace(',','_')+'.xlsx';
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500);
   }catch(e){if(versao===versaoProvas)message(e.message,true);}
   finally{if(versao===versaoProvas)provaExcel.disabled=false;}
