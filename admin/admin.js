@@ -438,8 +438,12 @@ async function carregarProvas(){
 provaDisc.onchange=()=>{
   limparProvas();
   provaDia.replaceChildren(new Option('Selecione a data',''));
-  for(const aula of aulasProvas.filter(a=>a.id===provaDisc.value))
-    provaDia.add(new Option(aula.dia.split('-').reverse().join('/'),aula.dia));
+  for(const aula of aulasProvas.filter(a=>a.id===provaDisc.value)){
+    const [inicio,fim]=aula.dia.split(',');
+    const data=inicio.split('-').reverse().join('/');
+    const rotulo=fim?data.slice(0,2)+' e '+fim.slice(8)+'/'+fim.slice(5,7)+'/'+fim.slice(2,4):data;
+    provaDia.add(new Option(rotulo,aula.dia));
+  }
   provaDia.disabled=!provaDisc.value;
 };
 const filtroProvas=()=>new URLSearchParams({disciplina:provaDisc.value,dia:provaDia.value});
@@ -468,7 +472,7 @@ provaExcel.onclick=async()=>{
     const file=await api('/admin/provas.xlsx?'+filtroProvas(),{raw:true});
     if(versao!==versaoProvas)return;
     const link=node('a');link.href=URL.createObjectURL(file);
-    link.download='liberacao-provas-'+provaDia.value+'.xlsx';
+    link.download='liberacao-provas-'+provaDia.value.replace(',','_')+'.xlsx';
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500);
   }catch(e){if(versao===versaoProvas)message(e.message,true);}
   finally{if(versao===versaoProvas)provaExcel.disabled=false;}
