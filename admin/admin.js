@@ -630,6 +630,12 @@ function mostrarHistorico(aluno){
   if(aluno.turmasDependencia?.length){
     const vinculos=$('#dep-vinculos');
     vinculos.textContent='Turmas de dependência na planilha: '+aluno.turmasDependencia.join(', ')+'. O vínculo com a turma, por si só, não identifica a disciplina nem a data da aula.';
+    for(const codigo of aluno.turmasDependencia){
+      if(aluno.liberacoes.some(l=>l.codigo===codigo))continue;
+      const remover=node('button','Remover vínculo · '+codigo,'secondary danger');
+      remover.onclick=()=>removerDependencia(aluno,{codigo},remover);
+      vinculos.append(' ',remover);
+    }
     vinculos.hidden=false;
   }
 }
@@ -650,31 +656,47 @@ async function carregarDependencias(mat){
     row.append(node('span',item.codigo+' · '+item.disciplina+' · '+depData(item)+' · '+(item.aberta?'Liberada':'Encerrada ou indisponível')));
     if(item.maca!=null)row.append(node('strong','Maca '+item.maca+' · '+['08:00–10:00','10:00–12:00','13:00–15:00','15:00–17:00'][item.horario]));
     else if(item.aberta)row.append(node('strong','Sem maca reservada. Confira a escala e as vagas da aula.'));
-    if(item.reservada)row.append(node('strong','Paciente cadastrado. Cancele o cadastro antes de alterar a liberação.'));
-    else{
-      const editar=node('button','Alterar','secondary'),cancelar=node('button','Cancelar liberação','secondary');
+    if(item.pacientes){
+      row.append(node('strong',item.pacientes===1?'1 paciente-modelo ativo.':item.pacientes+' pacientes-modelo ativos.'));
+    }else{
+      const editar=node('button','Alterar','secondary');
       editar.onclick=()=>{editarDependencia(item);depTurma.focus();};
-      cancelar.onclick=async()=>{
-        if(!confirm('Cancelar a liberação de '+aluno.nome+' em '+item.disciplina+' · '+depData(item)+'?'))return;
-        cancelar.disabled=true;
-        try{await salvarDependencia('DELETE',item);}catch(error){message(error.message,true);}
-        finally{cancelar.disabled=false;}
-      };
-      row.append(editar,cancelar);
+      row.append(editar);
     }
+    if(!item.pacientes||managesPatients){
+      const remover=node('button','Remover','secondary danger');
+      remover.onclick=()=>removerDependencia(aluno,item,remover);
+      row.append(remover);
+    }else row.append(node('span','A remoção exige permissão para excluir pacientes.'));
     lista.append(row);
   }
   depFicha.hidden=false;
 }
+async function removerDependencia(aluno,item,botao){
+  if(depAluno!==aluno)return;
+  const identificacao=aluno.nome+' ('+aluno.matricula+') · '+item.codigo;
+  let aviso='Remover o vínculo de dependência de '+identificacao+'?';
+  if(item.aula_id){
+    aviso='Remover a dependência de '+identificacao+' · '+item.disciplina+' · '+depData(item)+'?';
+    if(item.pacientes)aviso+=item.pacientes===1?' O cadastro do paciente-modelo desta aula também será excluído.':' Os dois cadastros de pacientes-modelo desta aula também serão excluídos.';
+    if(item.maca!=null)aviso+=' A maca '+item.maca+' ficará livre.';
+  }
+  if(!confirm(aviso))return;
+  botao.disabled=true;
+  try{await salvarDependencia('DELETE',item);}catch(error){message(error.message,true);}
+  finally{botao.disabled=false;}
+}
 async function salvarDependencia(method,item){
   const aluno=depAluno;
   const data=item?{anterior:item.aula_id,inicioAnterior:item.inicio}:{};
+  if(method==='DELETE')Object.assign(data,{remover:true,turma:item.codigo,pacientes:item.pacientes,somenteVinculo:!item.aula_id});
   if(method!=='DELETE')Object.assign(data,{turma:depTurma.value,aula_id:depAula.value,inicio:Number(depAula.selectedOptions[0].dataset.inicio)});
   await api(depUrl(aluno.matricula),{method,data});
+  if(method==="DELETE"&&item.pacientes&&turma.value===item.codigo)await list();
   avisarMudancaDependencia();
   if(depAluno!==aluno)return;
   await carregarDependencias(aluno.matricula);
-  message(method==='DELETE'?'Liberação cancelada.':item?'Liberação alterada.':'Dependência liberada.');
+  message(method==='DELETE'?(item.aula_id?'Liberação cancelada.':'Vínculo removido.'):item?'Liberação alterada.':'Dependência liberada.');
 }
 bind(depBusca,data=>carregarDependencias(data.matricula.trim()));
 bind($('#dep-form'),async()=>{
