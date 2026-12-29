@@ -170,13 +170,22 @@ function cadastroDependencia(){
   const feedback=node('p',undefined,'dependencia-retorno');
   feedback.setAttribute('role','status');
   details.append(first,node('button','Cadastrar paciente em dependência'),feedback);
-  choice.append(select);
+  const resumo=node('span',undefined,'aula-resumo');
+  resumo.setAttribute('aria-hidden','true');
+  choice.append(select,resumo);
+  const mostrarAula=()=>{
+    const texto=select.selectedOptions[0]?.textContent??'';
+    const [disciplina,...dados]=texto.split(' · ');
+    resumo.replaceChildren(node('strong',disciplina));
+    if(dados.length)resumo.append(node('span',dados.join(' · ')));
+  };
   form.append(choice,details);
   content.append(form,records);
   section.append(label,content);
   content.hidden=true;
   let request=0,lessons=[];
   select.onchange=()=>{
+    mostrarAula();
     request++;
     form.querySelectorAll('input').forEach(input=>{input.value='';if(input.type==='checkbox'){input.checked=false;input.dispatchEvent(new Event('change'));}});
     feedback.textContent='';
@@ -199,6 +208,7 @@ function cadastroDependencia(){
     records.replaceChildren();
     select.disabled=true;
     select.replaceChildren(new Option('Carregando…',''));
+    mostrarAula();
     if(!toggle.checked)return;
     void loadRecords().catch(error=>message(error.message,true));
     try{
@@ -209,6 +219,7 @@ function cadastroDependencia(){
       select.disabled=lessons.length<2;
       details.hidden=!lessons.length;
     }catch(error){select.replaceChildren(new Option(error.message,''));}
+    mostrarAula();
   });
   bind(form,async()=>{
     const current=request;
