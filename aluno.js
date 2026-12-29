@@ -148,9 +148,9 @@ function renderPacientes(list,records,recarregar){
         }));
       }
       actions.append(button('Cancelar',async e=>{
-        if(!confirm('Cancelar este cadastro e liberar a vaga?'))return;
+        if(!confirm(p.dependencia?'Cancelar o cadastro do paciente? A maca continua reservada para a dependência.':'Cancelar este cadastro e liberar a vaga?'))return;
         const control=e.currentTarget; control.disabled=true;
-        try{await api(root+'/'+p.id,{method:'DELETE'});await recarregar();message('Cadastro cancelado. Vaga liberada.');}
+        try{await api(root+'/'+p.id,{method:'DELETE'});await recarregar();message(p.dependencia?'Cadastro cancelado. A maca continua reservada para a dependência.':'Cadastro cancelado. Vaga liberada.');}
         catch(error){message(error.message,true);control.disabled=false;}
       }));row.append(actions);
     }

@@ -56,13 +56,34 @@ turma.addEventListener('change',async()=>{
     if(!lessons.length)tell('Nenhuma aula com paciente-modelo nesta turma.');
   }catch(error){if(current===request)tell(error.message,true);}
 });
-export function atualizarRotacaoAberta(){
+const mudancas='BroadcastChannel' in window?new BroadcastChannel('ieww-rotacao'):null;
+export function avisarMudancaDependencia(){
+  mudancas?.postMessage('atualizar');
+  if(!$('#rotacao-painel').hidden)void atualizarRotacaoAberta();
+}
+mudancas?.addEventListener('message',()=>{
+  if(!$('#rotacao-painel').hidden)void atualizarRotacaoAberta();
+});
+export async function atualizarRotacaoAberta(){
   if(!aula.value||editing)return;
-  if(data&&alterada()){
-    tell('As dependências podem ter mudado. Confira os ajustes antes de recarregar a escala.',true);
-    return;
+  if(!data||!alterada())return load();
+  // Reconciliar somente as reservas sem substituir a escala que está em edição.
+  const current=++request;
+  try{
+    const resposta=await api(path());
+    if(current!==request||editing)return;
+    if(data.dependencias.some(dep=>dep.matricula===selected))selected=null;
+    data.pacientes=resposta.pacientes;
+    data.dependencias=resposta.dependencias;
+    const ativas=vagasAtivas();
+    const conflito=data.dependencias.some(dep=>dep.maca>scale.macas||
+      ativas.some(vaga=>mesmaMaca(vaga,dep.horario,dep.maca)));
+    render();
+    tell(conflito?'Uma reserva conflita com os ajustes locais. Confira a escala antes de salvar.':
+      'Reservas atualizadas. Seus ajustes ainda não foram salvos.',conflito);
+  }catch(error){
+    if(current===request)tell('Não foi possível atualizar as vagas. '+error.message,true);
   }
-  void load();
 }
 async function load(){
   clear();
@@ -185,10 +206,11 @@ function render(){
   const occupied=new Set([...ativas.map(vaga=>vaga.aluno),...partners,...data.dependencias.map(item=>item.matricula)]);
   const semMaca=data.alunos.filter(aluno=>!occupied.has(aluno.matricula)&&!estaPausado(aluno.matricula));
   const livres=[];
+  const ocupadas=new Set([...ativas,...data.dependencias].filter(v=>v.maca<=scale.macas).map(v=>v.horario+':'+v.maca));
   $('#rotacao-resumo').replaceChildren(
     resumo('Alunos da turma',data.alunos.length),resumo('Duplas na aula',partners.size),
     resumo('Dependências alocadas',data.dependencias.length),
-    resumo('Macas livres',scale.macas*times.length-ativas.length-data.dependencias.length),
+    resumo('Macas livres',scale.macas*times.length-ocupadas.size),
     resumo('Alunos sem maca',semMaca.length)
   );
   pool.replaceChildren(...semMaca.map(aluno=>person(aluno.nome,aluno.matricula)));
@@ -200,7 +222,7 @@ function render(){
   $('#rotacao-selecionado').textContent=selected?(names.get(selected)??selected)+' selecionado. Escolha uma maca livre.':'';
   board.replaceChildren(...times.map((time,horario)=>{
     const column=node('section',undefined,'rotacao-coluna');
-    const used=[...ativas,...data.dependencias].filter(item=>item.horario===horario).length;
+    const used=[...ocupadas].filter(id=>id.startsWith(horario+':')).length;
     const heading=node('div',undefined,'rotacao-coluna-cabecalho');
     heading.append(node('h3',time),node('span',used+'/'+scale.macas,'rotacao-contador'));
     column.append(heading);

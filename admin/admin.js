@@ -1,4 +1,4 @@
-import {configurarRotacao,atualizarRotacaoAberta} from './rotacao.js?v=20261228-macas';
+import {configurarRotacao,atualizarRotacaoAberta,avisarMudancaDependencia} from './rotacao.js?v=20261228-vagas';
 import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
@@ -196,7 +196,7 @@ function openPatientDialog(patient,method,buttons){
   patientName.value=rename?patient.paciente.trim().split(/\s+/,1)[0]:'';
   const detail=$('#paciente-dialog-detalhe');
   detail.hidden=rename;
-  detail.textContent=rename?'':'Excluir o cadastro de '+patient.paciente+'? A vaga será liberada.';
+  detail.textContent=rename?'':'Excluir o cadastro de '+patient.paciente+'? Se houver dependência, a maca continua reservada até cancelar a liberação.';
   const confirm=$('#paciente-dialog-confirmar');
   confirm.textContent=rename?'Salvar nome':'Excluir cadastro';
   confirm.classList.toggle('danger',!rename);
@@ -222,7 +222,7 @@ async function updatePatient(id,method,data,buttons){
   try{
     await api('/admin/consulta/pacientes/'+id,{method,data});
     if(current!==requestId)return;
-    if(await list())message(method==='PATCH'?'Nome atualizado.':'Paciente excluído. Vaga liberada.');
+    if(await list())message(method==='PATCH'?'Nome atualizado.':'Paciente excluído. Para liberar uma maca de dependência, cancele a liberação em Dependências.');
   }catch(error){if(current===requestId){$('#hora-pacientes').textContent='Consulta não concluída';message(error.message,true);}}
   finally{buttons.forEach(button=>button.disabled=false);}
 }
@@ -290,6 +290,8 @@ function showSection(section){
   $('#titulo-area').textContent=sections[section]??'Secretaria';
   message();
   if(section==='rotacao')atualizarRotacaoAberta();
+  if(section==='dependencias'&&depAluno?.liberacoes.some(l=>l.reservada)&&!depEditando&&!depTurma.value)
+    void carregarDependencias(depAluno.matricula).catch(error=>message(error.message,true));
   if(section==='provas')void carregarProvas();
   if(section==='log')void loadLog();
   if(section==='usuarios')void carregarUsuarios();
@@ -501,6 +503,7 @@ function acaoDependencia(aluno,aula,teste){
     apagar.disabled=true;
     try{
       await api(depUrl(aluno.matricula),{method:'DELETE',data:{anterior:aula.aula_id,inicioAnterior:aula.inicio}});
+      avisarMudancaDependencia();
       if(versao===versaoProvas){
         message('Dependência apagada. '+resumo);
         await provaMes.onchange();
@@ -668,6 +671,7 @@ async function salvarDependencia(method,item){
   const data=item?{anterior:item.aula_id,inicioAnterior:item.inicio}:{};
   if(method!=='DELETE')Object.assign(data,{turma:depTurma.value,aula_id:depAula.value,inicio:Number(depAula.selectedOptions[0].dataset.inicio)});
   await api(depUrl(aluno.matricula),{method,data});
+  avisarMudancaDependencia();
   if(depAluno!==aluno)return;
   await carregarDependencias(aluno.matricula);
   message(method==='DELETE'?'Liberação cancelada.':item?'Liberação alterada.':'Dependência liberada.');
