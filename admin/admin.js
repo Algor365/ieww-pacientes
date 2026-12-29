@@ -1,4 +1,4 @@
-import {configurarRotacao} from './rotacao.js?v=20261209-pausas';
+import {configurarRotacao,atualizarRotacaoAberta} from './rotacao.js?v=20261228-macas';
 import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
@@ -289,6 +289,7 @@ function showSection(section){
   $('#sem-acesso-painel').hidden=Boolean(section)||!$('#atualizacoes').hidden;
   $('#titulo-area').textContent=sections[section]??'Secretaria';
   message();
+  if(section==='rotacao')atualizarRotacaoAberta();
   if(section==='provas')void carregarProvas();
   if(section==='log')void loadLog();
   if(section==='usuarios')void carregarUsuarios();
@@ -592,7 +593,7 @@ function editarDependencia(item){
   depSalvar.disabled=depAula.disabled=true;
   depAula.replaceChildren(new Option('Selecione a turma',''));
   depTurma.value='';
-  depInfo.textContent=item?'Alterando '+item.disciplina+' · '+item.codigo+' · '+depData(item):'A liberação vale para uma aula. A maca é atribuída no cadastro do paciente.';
+  depInfo.textContent=item?'Alterando '+item.disciplina+' · '+item.codigo+' · '+depData(item):'A liberação vale para uma aula. A primeira maca livre da escala é reservada ao liberar a dependência.';
 }
 depVoltar.onclick=()=>editarDependencia(null);
 depBusca.oninput=limparDependencias;
@@ -644,6 +645,8 @@ async function carregarDependencias(mat){
   for(const item of aluno.liberacoes){
     const row=node('div',undefined,'actions');
     row.append(node('span',item.codigo+' · '+item.disciplina+' · '+depData(item)+' · '+(item.aberta?'Liberada':'Encerrada ou indisponível')));
+    if(item.maca!=null)row.append(node('strong','Maca '+item.maca+' · '+['08:00–10:00','10:00–12:00','13:00–15:00','15:00–17:00'][item.horario]));
+    else if(item.aberta)row.append(node('strong','Sem maca reservada. Confira a escala e as vagas da aula.'));
     if(item.reservada)row.append(node('strong','Paciente cadastrado. Cancele o cadastro antes de alterar a liberação.'));
     else{
       const editar=node('button','Alterar','secondary'),cancelar=node('button','Cancelar liberação','secondary');

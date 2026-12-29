@@ -56,6 +56,14 @@ turma.addEventListener('change',async()=>{
     if(!lessons.length)tell('Nenhuma aula com paciente-modelo nesta turma.');
   }catch(error){if(current===request)tell(error.message,true);}
 });
+export function atualizarRotacaoAberta(){
+  if(!aula.value||editing)return;
+  if(data&&alterada()){
+    tell('As dependências podem ter mudado. Confira os ajustes antes de recarregar a escala.',true);
+    return;
+  }
+  void load();
+}
 async function load(){
   clear();
   if(!aula.value)return;
