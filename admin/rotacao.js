@@ -7,6 +7,31 @@ const saveLesson=$('#rotacao-salvar-aula'), saveBase=$('#rotacao-salvar-base');
 const times=['08:00–10:00','10:00–12:00','13:00–15:00','15:00–17:00'];
 let request=0, data, scale, selected, editing=false;
 let selectedDate='',original='';
+let dias=null,dia=0;
+const clinica=$('#rotacao-clinica');
+function abrirDia(i){
+  dia=i;
+  scale=dias[i];
+  selected=null;
+  capacity.value=scale.macas;
+  tell('Editando dia '+(dia+1)+' · Salve os dois dias juntos.');
+  render();
+}
+$('#clinica-editar').onclick=()=>{
+  const c=data.clinica;
+  dias=c.dias.length?structuredClone(c.dias):[0,1].map(()=>({macas:scale.macas,vagas:[]}));
+  if(!c.dias.length)dias[c.posicao]=structuredClone(scale);
+  data.dependencias=[];
+  data.pacientes=[];
+  abrirDia(c.posicao);
+};
+$('#clinica-trocar').onclick=()=>abrirDia(1-dia);
+$('#clinica-cancelar').onclick=load;
+function noOutroDia(id){
+  const c=data.clinica;
+  const outra=dias?dias[1-dia]:c&&(!c.mes||c.mes===selectedDate.slice(0,7))&&!data.versaoAula?c.dias[1-c.posicao]:null;
+  return outra?.vagas.some(v=>v.aluno===id||v.dupla===id);
+}
 const anterior=$('#rotacao-anterior'),proxima=$('#rotacao-proxima'),recarregar=$('#rotacao-recarregar');
 const alocarAluno=$('#rotacao-alocar-aluno'),alocarMaca=$('#rotacao-alocar-maca');
 const titular=$('#rotacao-dupla-titular'),acompanhante=$('#rotacao-dupla-acompanhante');
@@ -24,6 +49,8 @@ function path(){
 }
 function clear(){
   request++;
+  if(dias)turma.disabled=aula.disabled=false;
+  dias=null;
   data=scale=selected=null;
   editing=false;
   editor.hidden=true;
@@ -48,7 +75,7 @@ turma.addEventListener('change',async()=>{
     const lessons=await api(path());
     if(current!==request)return;
     aula.append(...lessons.map(item=>{
-      const entry=option(date(item.dia)+' · '+item.disciplina,item.id);
+      const entry=option(date(item.dia)+' · '+item.turno+' · '+item.disciplina,item.id);
       entry.dataset.date=item.dia;
       return entry;
     }));
@@ -99,7 +126,9 @@ async function load(){
     capacity.value=scale.macas;
     original=JSON.stringify(scale);
     editor.hidden=false;
-    tell(data.mesBase?'Referência da turma: '+data.mesBase.split('-').reverse().join('/')+(data.versaoAula?' · Esta aula tem ajustes manuais.':' · Escala automática.'):
+    if(data.clinica&&!data.versaoAula&&(!data.clinica.mes||data.clinica.mes===selectedDate.slice(0,7))){
+      tell('Prática clínica · '+date(selectedDate)+' · '+(scale.vagas.length?'Confira a escala desta data.':'Distribua os alunos nas macas livres e salve esta data.'));
+    }else tell(data.mesBase?'Referência da turma: '+data.mesBase.split('-').reverse().join('/')+(data.versaoAula?' · Esta aula tem ajustes manuais.':' · Escala automática.'):
       'Distribua os alunos regulares nos horários e salve a escala inicial. Quem ficar sem maca poderá ser alocado em uma aula específica.');
     render();
   }catch(error){if(current===request)tell(error.message,true);}
@@ -141,7 +170,7 @@ function place(id,horario,maca){
     void moverDependencia(dependencia,horario,maca);
     return;
   }
-  if(estaPausado(id)||!data.alunos.some(aluno=>aluno.matricula===id)||scale.vagas.some(vaga=>vaga.dupla===id))return;
+  if(noOutroDia(id)||estaPausado(id)||!data.alunos.some(aluno=>aluno.matricula===id)||scale.vagas.some(vaga=>vaga.dupla===id))return;
   if(scale.vagas.some(item=>mesmaMaca(item,horario,maca))){
     tell('Esta maca foi liberada pela pausa. A posição do aluno fica guardada na escala para o retorno.',true);
     return;
@@ -166,7 +195,7 @@ async function moverDependencia(dependencia,horario,maca){
   finally{if(current===request){editing=false;render();}}
 }
 function pair(owner,partner){
-  if(editing||!data.mesBase||!owner||owner.dupla||owner.aluno===partner||estaPausado(owner.aluno)||estaPausado(partner)||
+  if(editing||(!dias&&!data.mesBase)||noOutroDia(partner)||!owner||owner.dupla||owner.aluno===partner||estaPausado(owner.aluno)||estaPausado(partner)||
      !data.alunos.some(aluno=>aluno.matricula===partner)||data.dependencias.some(item=>item.matricula===partner))return;
   if(scale.vagas.some(item=>(item.aluno===partner&&item.dupla)||item.dupla===partner)){
     tell('Desfaça a dupla atual antes de mover esse aluno.',true);
@@ -204,7 +233,7 @@ function render(){
   const ativas=vagasAtivas();
   const partners=new Set(ativas.filter(vaga=>vaga.dupla).map(vaga=>vaga.dupla));
   const occupied=new Set([...ativas.map(vaga=>vaga.aluno),...partners,...data.dependencias.map(item=>item.matricula)]);
-  const semMaca=data.alunos.filter(aluno=>!occupied.has(aluno.matricula)&&!estaPausado(aluno.matricula));
+  const semMaca=data.alunos.filter(aluno=>!noOutroDia(aluno.matricula)&&!occupied.has(aluno.matricula)&&!estaPausado(aluno.matricula));
   const livres=[];
   const ocupadas=new Set([...ativas,...data.dependencias].filter(v=>v.maca<=scale.macas).map(v=>v.horario+':'+v.maca));
   $('#rotacao-resumo').replaceChildren(
@@ -241,7 +270,7 @@ function render(){
         if(vaga.dupla){
           slot.append(node('p','Acompanhante: '+(names.get(vaga.dupla)??vaga.dupla)),
             button('Desfazer dupla',()=>{delete vaga.original.dupla;render();},'secondary rotacao-acao'));
-        }else if(ajustavel&&data.mesBase&&!vaga.original.dupla){
+        }else if(ajustavel&&(dias||data.mesBase)&&!vaga.original.dupla){
           if(selected&&selected!==vaga.aluno&&!data.dependencias.some(item=>item.matricula===selected)){
             slot.append(button('Formar dupla com '+names.get(selected),()=>pair(vaga.original,selected),'secondary rotacao-acao'));
           }
@@ -269,7 +298,7 @@ function render(){
   const pending=data.pacientes.filter(patient=>!occupied.has(patient.matricula));
   $('#rotacao-pendentes').replaceChildren(...pending.map(patient=>node('li',patient.nome+' · '+(names.get(patient.matricula)??patient.matricula))));
   $('#rotacao-sem-maca').hidden=!pending.length;
-  const options=data.alunos.filter(aluno=>!estaPausado(aluno.matricula)&&!scale.vagas.some(vaga=>vaga.dupla===aluno.matricula)&&
+  const options=data.alunos.filter(aluno=>!noOutroDia(aluno.matricula)&&!estaPausado(aluno.matricula)&&!scale.vagas.some(vaga=>vaga.dupla===aluno.matricula)&&
     !data.dependencias.some(dep=>dep.matricula===aluno.matricula)).map(aluno=>[aluno.matricula,aluno.nome]);
   preencher(alocarAluno,'Selecione quem será alocado',[
     ...options,...data.dependencias.map(dep=>[dep.matricula,dep.nome+' · Dependência'])
@@ -277,19 +306,32 @@ function render(){
   preencher(alocarMaca,'Selecione uma maca livre',livres);
   preencher(titular,'Selecione o titular',scale.vagas.filter(vaga=>!vaga.dupla&&!estaPausado(vaga.aluno)).map(vaga=>[vaga.aluno,names.get(vaga.aluno)??vaga.aluno]));
   preencher(acompanhante,'Selecione o acompanhante',options);
-  $('#rotacao-dupla').hidden=!data.mesBase;
+  $('#rotacao-dupla').hidden=!dias&&!data.mesBase;
+  const c=data.clinica;
+  clinica.hidden=!c;
+  if(c){
+    $('#clinica-info').textContent=dias
+      ? 'Dia '+(dia+1)+' · '+dias[0].vagas.length+' vagas ocupadas no dia 1 e '+dias[1].vagas.length+' no dia 2. Para trocar de dia, retire da maca e aloque no outro dia.'
+      : 'Dia '+(c.posicao+1)+' · '+(c.mes?(c.passo>=4?'Ciclo encerrado.':'Referência '+c.mes+'.'):'Salve cada data separadamente ou defina os dois dias juntos. A segunda data começa com as macas livres.');
+    $('#clinica-editar').hidden=Boolean(dias||c.mes&&c.mes!==selectedDate.slice(0,7));
+    $('#clinica-trocar').hidden=$('#clinica-cancelar').hidden=!dias;
+    $('#clinica-trocar').textContent='Editar dia '+(2-dia);
+  }
+  const referenciaDoDia=c&&!dias&&!data.versaoAula&&(!c.mes||c.mes===selectedDate.slice(0,7));
+  saveBase.hidden=Boolean(c&&!dias&&!referenciaDoDia);
+  turma.disabled=aula.disabled=Boolean(dias);
   renderPausas(names);
-  anterior.disabled=editing||aula.selectedIndex<=1;
-  proxima.disabled=editing||aula.selectedIndex>=aula.options.length-1;
-  recarregar.disabled=editing;
-  saveLesson.hidden=!data.mesBase||selectedDate.slice(0,7)<data.mesBase;
+  anterior.disabled=editing||Boolean(dias)||aula.selectedIndex<=1;
+  proxima.disabled=editing||Boolean(dias)||aula.selectedIndex>=aula.options.length-1;
+  recarregar.disabled=editing||Boolean(dias);
+  saveLesson.hidden=Boolean(dias)||Boolean(referenciaDoDia&&!scale.vagas.length&&!data.clinica.mes)||!data.mesBase||selectedDate.slice(0,7)<data.mesBase;
   saveLesson.disabled=editing;
-  saveBase.textContent=data.mesBase?'Atualizar referência da turma':'Salvar escala inicial';
+  saveBase.textContent=referenciaDoDia?'Salvar rotação de '+date(selectedDate):dias?'Salvar os dois dias':data.mesBase?'Atualizar referência da turma':'Salvar escala inicial';
   saveBase.disabled=editing;
   editor.inert=editing;
 }
 function renderPausas(names){
-  $('#rotacao-pausas').hidden=!data.alunosReferencia.length;
+  $('#rotacao-pausas').hidden=Boolean(dias)||!data.alunosReferencia.length;
   const options=data.alunos.filter(aluno=>data.alunosReferencia.includes(aluno.matricula)&&!estaPausado(aluno.matricula));
   preencher(pauseSelect,'Selecione o aluno',options.map(aluno=>[aluno.matricula,aluno.nome]));
   atualizarAcoesPausa();
@@ -342,6 +384,12 @@ $('#rotacao-capacidade-form').addEventListener('submit',event=>{
     tell('Use de 1 a 50 macas. Libere primeiro as macas que serão removidas.',true);
     return;
   }
+  if(dias&&dias.some(d=>d.vagas.some(v=>v.maca>value))){
+    capacity.value=scale.macas;
+    tell('Há macas ocupadas no outro dia. Libere antes de reduzir.',true);
+    return;
+  }
+  if(dias)dias.forEach(d=>d.macas=value);
   scale.macas=value;
   render();
 });
@@ -357,24 +405,39 @@ $('#rotacao-dupla').addEventListener('submit',event=>{
 
 async function save(tipo){
   if(editing)return;
+  if(dias&&tipo==='clinica'&&!confirm('Salvar os dois dias para os quatro meses a partir de '+selectedDate.slice(0,7)+'? Ajustes manuais de aulas continuam valendo.'))return;
+  let referencia=dias;
+  if(tipo==='base'&&data.clinica){
+    const c=data.clinica;
+    referencia=c.dias.length?structuredClone(c.dias):[0,1].map(()=>({macas:scale.macas,vagas:[]}));
+    referencia[c.posicao]=scale;
+    const outra=referencia[1-c.posicao];
+    if(outra.vagas.some(v=>v.maca>scale.macas)){
+      tell('Há macas ocupadas no outro dia. Libere antes de reduzir.',true);
+      return;
+    }
+    outra.macas=scale.macas;
+    tipo='clinica';
+  }
   if(tipo==='base'&&data.mesBase&&!confirm('Usar esta escala como nova referência? A rotação automática das aulas sem ajuste será recalculada a partir do mês da aula selecionada.'))return;
   if(tipo==='base'&&scale.vagas.some(vaga=>vaga.dupla)){
     tell('Desfaça as duplas antes de gravar a referência. Duplas são ajustes da aula.',true);
     return;
   }
+  const mensagem=tipo==='clinica'?(dias?'Referência dos dois dias salva.':'Rotação de '+date(selectedDate)+' salva.'):tipo==='base'?'Referência da turma salva.':'Ajuste da aula salvo.';
   const current=request;
   editing=true;render();
   try{
-    await api(path(),{method:'PUT',data:{tipo,escala:scale,versaoBase:data.versaoBase,versao:tipo==='base'?data.versaoBase:data.versaoAula}});
+    await api(path(),{method:'PUT',data:{tipo,dias:referencia,versaoClinica:data.clinica?.versao,escala:scale,versaoBase:data.versaoBase,versao:tipo==='base'?data.versaoBase:data.versaoAula}});
     if(current!==request)return;
     const savedRequest=request+1;
     await load();
-    if(request===savedRequest&&data)tell(tipo==='base'?'Referência da turma salva.':'Ajuste da aula salvo.');
+    if(request===savedRequest&&data)tell(mensagem);
   }catch(error){
     if(current===request)tell(error.message,true);
   }finally{
     if(current===request){editing=false;render();}
   }
 }
-saveBase.addEventListener('click',()=>void save('base'));
+saveBase.addEventListener('click',()=>void save(dias?'clinica':'base'));
 saveLesson.addEventListener('click',()=>void save('aula'));

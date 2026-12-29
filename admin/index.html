@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261228-turmas"><script type="module" src="admin.js?v=20261228-remover-vinculo"></script></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261228-turmas"><script type="module" src="admin.js?v=20261229-dias"></script></head>
 <body class="secretaria"><header><a class="brand" href="../"><img src="../logo-instituto.png" width="437" height="91" alt="Instituto Educacional Wilson Wanderley"></a><a href="../">Portal do aluno</a></header><main><p id="estado-banco" role="alert" hidden></p><section id="acesso" class="panel access surface-3d"><div class="access-copy"><p class="eyebrow">Acesso administrativo</p><h1>Secretaria</h1></div><form id="login"><label>Identificação<input name="usuario" required autocomplete="username"></label><label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label><button>Entrar</button></form></section><section id="area" hidden><div class="intro surface-3d"><div><p class="eyebrow">Secretaria</p><h1 id="titulo-area">Pacientes por turma</h1></div><div class="actions"><button id="sair" class="secondary">Sair</button></div></div>
 <section id="consumo" hidden aria-label="Consumo do banco">
 <div><strong>Cloudflare D1 · Cota diária</strong> <button type="button" class="secondary" id="consultar-consumo">Consultar consumo</button></div>
@@ -99,7 +99,16 @@
       <span id="rotacao-selecionado" aria-live="polite"></span>
       <button id="rotacao-cancelar-selecao" type="button" class="secondary">Limpar seleção</button>
     </div>
-    <div id="rotacao-quadro" aria-label="Escala de macas" tabindex="-1"></div>
+    <section id="rotacao-clinica" hidden>
+      <h3>Prática clínica · quatro meses</h3>
+      <p id="clinica-info"></p>
+      <div class="actions">
+        <button type="button" id="clinica-editar">Definir os dois dias</button>
+        <button type="button" id="clinica-trocar" class="secondary">Trocar dia</button>
+        <button type="button" id="clinica-cancelar" class="secondary">Cancelar edição</button>
+      </div>
+    </section>
+    <div id="rotacao-quadro"  aria-label="Escala de macas" tabindex="-1"></div>
     <div class="actions rotacao-salvar">
       <button id="rotacao-salvar-base" type="button"></button>
       <button id="rotacao-salvar-aula" type="button">Salvar ajuste desta aula</button>

@@ -1,4 +1,4 @@
-import {configurarRotacao,atualizarRotacaoAberta,avisarMudancaDependencia} from './rotacao.js?v=20261228-vagas';
+import {configurarRotacao,atualizarRotacaoAberta,avisarMudancaDependencia} from './rotacao.js?v=20261229-dias';
 import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
