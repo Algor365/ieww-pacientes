@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261228-turmas"><script type="module" src="admin.js?v=20261229-dias"></script></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ieww-pacientes-api.direcao-615.workers.dev http://127.0.0.1:8787; object-src 'none'; base-uri 'none'; form-action 'self'"><title>Secretaria | IEWW</title><link rel="stylesheet" href="../site.css?v=20261228-busca"><link rel="stylesheet" href="algor.css?v=20261228-turmas"><script type="module" src="admin.js?v=20261230-cadastros"></script></head>
 <body class="secretaria"><header><a class="brand" href="../"><img src="../logo-instituto.png" width="437" height="91" alt="Instituto Educacional Wilson Wanderley"></a><a href="../">Portal do aluno</a></header><main><p id="estado-banco" role="alert" hidden></p><section id="acesso" class="panel access surface-3d"><div class="access-copy"><p class="eyebrow">Acesso administrativo</p><h1>Secretaria</h1></div><form id="login"><label>Identificação<input name="usuario" required autocomplete="username"></label><label>Código de acesso<input name="codigo" required type="password" autocomplete="current-password"></label><button>Entrar</button></form></section><section id="area" hidden><div class="intro surface-3d"><div><p class="eyebrow">Secretaria</p><h1 id="titulo-area">Pacientes por turma</h1></div><div class="actions"><button id="sair" class="secondary">Sair</button></div></div>
 <section id="consumo" hidden aria-label="Consumo do banco">
 <div><strong>Cloudflare D1 · Cota diária</strong> <button type="button" class="secondary" id="consultar-consumo">Consultar consumo</button></div>
 <div id="medidas" aria-live="polite"></div></section>
-<nav id="admin-abas" class="actions" aria-label="Seções administrativas" hidden><button id="pacientes-aba" type="button" class="secondary" aria-pressed="true">Pacientes</button><button id="dependencias-aba" class="secondary" type="button" aria-pressed="false" hidden>Dependências</button><button id="provas-aba" class="secondary" type="button" aria-pressed="false" hidden>Liberação de Provas</button><button id="rotacao-aba" class="secondary" type="button" aria-pressed="false" hidden>Rotação de macas</button><button id="prazos-aba" type="button" class="secondary" aria-pressed="false" hidden>Definir prazos</button><button id="cronograma-aba" type="button" class="secondary" aria-pressed="false" hidden>Publicar cronograma</button><button id="log-aba" type="button" class="secondary" aria-pressed="false">Log</button><button id="usuarios-aba" type="button" class="secondary" aria-pressed="false" hidden>Usuários</button></nav>
+<nav id="admin-abas" class="actions" aria-label="Seções administrativas" hidden><button id="pacientes-aba" type="button" class="secondary" aria-pressed="true">Pacientes</button><button id="cadastros-aba" class="secondary" type="button" aria-pressed="false" hidden>Cadastros</button><button id="dependencias-aba" class="secondary" type="button" aria-pressed="false" hidden>Dependências</button><button id="provas-aba" class="secondary" type="button" aria-pressed="false" hidden>Liberação de Provas</button><button id="rotacao-aba" class="secondary" type="button" aria-pressed="false" hidden>Rotação de macas</button><button id="prazos-aba" type="button" class="secondary" aria-pressed="false" hidden>Definir prazos</button><button id="cronograma-aba" type="button" class="secondary" aria-pressed="false" hidden>Publicar cronograma</button><button id="log-aba" type="button" class="secondary" aria-pressed="false">Log</button><button id="usuarios-aba" type="button" class="secondary" aria-pressed="false" hidden>Usuários</button></nav>
 <section class="panel agenda-secretaria atualizacoes" id="atualizacoes" aria-label="Atualizações da Secretaria" hidden>
 <div class="atalhos">
 <div id="grupo-pacientes" hidden><button type="button" class="secondary" id="atualizar-pacientes" disabled>Atualizar pacientes</button><div id="progresso-pacientes" class="progresso" role="progressbar" aria-label="Atualizando pacientes" hidden></div><small id="hora-pacientes">Selecione uma turma</small></div>
@@ -35,6 +35,21 @@
       <tbody id="provas-linhas"></tbody>
     </table>
   </div>
+</section>
+<section id="cadastros-painel" class="panel agenda-secretaria" hidden>
+  <p>Use esta opção para alunos que não constam no Controle de Alunos. Se a turma ainda não existir, ela será criada ao verificar.</p>
+  <form id="cadastro-turma" class="grid">
+    <label>Turma<input name="turma" required maxlength="64" placeholder="Ex.: SC 280226" autocomplete="off"></label>
+    <button>Verificar ou criar turma</button>
+  </form>
+  <p id="cadastro-status" role="status"></p>
+  <form id="cadastro-aluno" hidden>
+    <div class="grid">
+      <label>Matrícula<input name="matricula" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="8 dígitos" autocomplete="off"></label>
+      <label>Nome completo do aluno<input name="nome" required maxlength="160" autocomplete="off"></label>
+    </div>
+    <button>Cadastrar aluno</button>
+  </form>
 </section>
 <section id="dependencias-painel" class="panel agenda-secretaria" hidden>
   <form id="dep-busca" class="grid">

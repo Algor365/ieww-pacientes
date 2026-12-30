@@ -5,6 +5,7 @@ const capabilities=[
   ['exporta_pacientes','Baixar Excel de pacientes'],
   ['gerencia_pacientes','Editar e cancelar cadastros'],
   ['gerencia_prazos','Definir prazos'],
+  ['cadastra_alunos','Cadastrar alunos e turmas'],
   ['gerencia_dependencias','Gerenciar dependências'],
   ['consulta_provas','Liberação de Provas'],
   ['exporta_provas','Baixar Excel de provas'],
@@ -48,8 +49,8 @@ function showUser(account){
     control.name=key;
     control.checked=account[key];
     control.disabled=account.gerencia_usuarios||
-      (account.somente_teste&&['gerencia_prazos','consulta_auditoria','importa_cronograma','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos', 'atualiza_cronograma'].includes(key))||
-      (account.papel!=='secretaria'&&['gerencia_pacientes','gerencia_prazos','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos'].includes(key));
+      (account.somente_teste&&['gerencia_prazos','consulta_auditoria','importa_cronograma','cadastra_alunos','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos', 'atualiza_cronograma'].includes(key))||
+      (account.papel!=='secretaria'&&['gerencia_pacientes','gerencia_prazos','cadastra_alunos','gerencia_dependencias', 'gerencia_rotacao', 'consulta_provas', 'exporta_provas', 'sincroniza_alunos'].includes(key));
     label.prepend(control);
     return label;
   });

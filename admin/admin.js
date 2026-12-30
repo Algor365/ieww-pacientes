@@ -3,7 +3,7 @@ import {$,endpoint,api,session,node,message,bind} from '../api.js';
 
 import {configurarPrazos} from './prazos.js?v=20261208-secretaria';
 import {limparCronograma} from './cronograma.js?v=20261208-secretaria';
-import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261228-permissoes';
+import {carregarUsuarios,limparUsuarios,configurarTrocaSenha} from './usuarios.js?v=20261230-cadastros';
 
 const alerta=$('#estado-banco');
 function avisar(texto){
@@ -268,10 +268,41 @@ async function loadLog(append=false){
   }
 }
 
+const cadastroTurma=$('#cadastro-turma');
+const cadastroAluno=$('#cadastro-aluno');
+const cadastroStatus=$('#cadastro-status');
+let cadastroVersao=0;
+function limparCadastro(){
+  cadastroVersao++;
+  cadastroAluno.hidden=true;
+  cadastroAluno.reset();
+  cadastroStatus.textContent='';
+}
+cadastroTurma.elements.turma.addEventListener('input',()=>{limparCadastro();message();});
+bind(cadastroTurma,async data=>{
+  const versao=++cadastroVersao;
+  const {codigo,criada}=await api('/admin/cadastros/turma',{method:'POST',data});
+  if(versao!==cadastroVersao)return;
+  cadastroTurma.elements.turma.value=codigo;
+  cadastroStatus.textContent='Turma '+codigo+(criada?' criada.':' encontrada.');
+  cadastroAluno.hidden=false;
+  cadastroAluno.elements.matricula.focus();
+});
+bind(cadastroAluno,async data=>{
+  const versao=cadastroVersao;
+  const turma=cadastroTurma.elements.turma.value;
+  const {matricula}=await api('/admin/cadastros/aluno',{method:'POST',data:{...data,turma}});
+  if(versao!==cadastroVersao)return;
+  cadastroAluno.reset();
+  cadastroStatus.textContent='Matrícula '+matricula+' cadastrada na turma '+turma+'.';
+  cadastroAluno.elements.matricula.focus();
+});
+
 const sections={
   pacientes:'Pacientes por turma',
   prazos:'Definir prazos',
   cronograma:'Publicar cronograma',
+  cadastros:'Cadastros',
   dependencias:'Dependências',
   provas:'Liberação de Provas',
   rotacao:'Rotação de macas',
@@ -318,6 +349,7 @@ bind($('#login'),async data=>{
   const visibleTabs={
     pacientes:consultsPatients||exportsPatients,
     prazos:profile.gerencia_prazos,
+    cadastros:profile.cadastra_alunos,
     dependencias:profile.gerencia_dependencias,
     provas:profile.consulta_provas,
     rotacao:profile.gerencia_rotacao,
@@ -395,6 +427,7 @@ function endSession(){
   }
   delete document.documentElement.dataset.tema;
   session('');reset();turma.replaceChildren();disciplina.disabled=true;disciplina.replaceChildren();
+  cadastroTurma.reset();limparCadastro();
   depBusca.reset();limparDependencias();
   limparProvas();aulasProvas=[];provaDisc.replaceChildren();provaAno.replaceChildren();provaMes.replaceChildren();
   configurarPrazos();configurarRotacao();limparCronograma();limparUsuarios();
